@@ -184,7 +184,7 @@ window.SIMS = [
   },
   {
     "slug": "nuclear materials simulation game",
-    "title": "Neutron Moderation — Record Anytime",
+    "title": "Neutron Moderation or Absorber...",
     "description": "Investigate which materials make good moderators and which make good control rods.",
     "topic": "Unit 6 Nuclear Physics",
     "tags": [
