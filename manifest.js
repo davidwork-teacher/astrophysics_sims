@@ -128,5 +128,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/magnetic-field-playground.html",
     "thumb": null
+  },
+  {
+    "slug": "orbital_motion_game",
+    "title": "Orbital Simulator · Missions",
+    "description": "Change orbits of a rocket and complete gradually harder missions.",
+    "topic": "Gravitational Fields",
+    "tags": [
+      "Orbits",
+      "Gravitational Fioelds",
+      "Kepler"
+    ],
+    "icon": "💫",
+    "order": 100,
+    "level": "A level",
+    "added": "",
+    "href": "sims/orbital_motion_game.html",
+    "thumb": null
   }
 ];
