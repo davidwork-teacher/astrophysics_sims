@@ -111,5 +111,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/binary-stars.html",
     "thumb": null
+  },
+  {
+    "slug": "magnetic-field-playground",
+    "title": "Magnetic Field from Wires and Magnets",
+    "description": "Add wires and magnets and plot the combined field. Unlock some wires so they can move or magnets can spin.",
+    "topic": "Magnetism",
+    "tags": [
+      "magnetic fields",
+      "forces",
+      "electromagnetism"
+    ],
+    "icon": "🧲",
+    "order": 100,
+    "level": "A level",
+    "added": "",
+    "href": "sims/magnetic-field-playground.html",
+    "thumb": null
   }
 ];
