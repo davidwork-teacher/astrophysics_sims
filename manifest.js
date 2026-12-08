@@ -4,7 +4,7 @@ window.SIMS = [
     "slug": "star-light-simulation",
     "title": "Star light: Stefan, Wien, inverse square and Doppler",
     "description": "Explore how a star’s temperature, radius, distance and speed set its luminosity, peak wavelength, intensity and Doppler shift. Includes a baseline spectrum and a predict-then-reveal mode.",
-    "topic": "Light from stars",
+    "topic": "Unit 5 Astrophysics",
     "tags": [
       "Stefan’s law",
       "Wien’s law",
