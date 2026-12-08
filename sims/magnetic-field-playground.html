@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magnetic Field from Wires and Magnets</title>
+<!-- The home page is built from these tags. Fill them in, then save the file in the sims/ folder. -->
+<meta name="description" content="Add wires and magnets and plot the combined field. Unlock some wires so they can move or magnets can spin.">
+<meta name="sim:topic" content="Magnetism">
+<meta name="sim:tags" content="magnetic fields, forces, electromagnetism">
+<meta name="sim:icon" content="🧲">
+<meta name="sim:order" content="100">
+<meta name="sim:level" content="A level">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f2f4f8;
+    font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 20px;
+  }
+  .app {
+    background: white; border-radius: 32px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.06);
+    padding: 24px 28px 28px 28px; max-width: 1280px; width: fit-content;
+    border: 1px solid #dce3eb;
+  }
+  h1 {
+    font-weight: 500; font-size: 1.8rem; color: #1e3b5c;
+    letter-spacing: -0.01em; display: flex; align-items: center;
+    gap: 10px; margin-bottom: 16px;
+  }
+  h1 span {
+    background: #d9e7fa; border-radius: 60px; padding: 5px 16px;
+    font-size: 0.95rem; font-weight: 400; color: #1e5a9c; margin-left: 12px;
+  }
+
+  .top-bar {
+    display: flex; align-items: center; gap: 18px;
+    background: #f7faff;
+    border: 1px solid #d6e2f0;
+    border-radius: 18px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  }
+  .top-bar-group {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap;
+  }
+  .top-bar-sep {
+    width: 1px; height: 26px; background: #d6e2f0;
+    margin: 0 4px;
+  }
+  .top-bar .zoom-compact {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .top-bar .zoom-compact label {
+    font-size: 0.8rem; font-weight: 600; color: #1e5a9c;
+    white-space: nowrap;
+  }
+  .top-bar input[type="range"].zoom-slider {
+    width: 130px; height: 6px; -webkit-appearance: none;
+    background: #d0dfef; border-radius: 10px; outline: none;
+  }
+  .top-bar input[type="range"].zoom-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    background: #1d6fb0; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15); border: 2px solid white;
+  }
+  .top-bar .value-pill {
+    min-width: 46px; text-align: center;
+    background: #e2edfb; color: #1d5a9c;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 0.78rem; font-weight: 700;
+  }
+  .top-bar .btn-compact {
+    background: #eef4fb; border: 1.5px solid #d0dfef;
+    border-radius: 10px; padding: 5px 10px; cursor: pointer;
+    font-size: 0.75rem; font-weight: 600; color: #4d6b8a;
+    transition: 0.15s;
+  }
+  .top-bar .btn-compact:hover {
+    background: #e0edfc; border-color: #90b4dc; color: #1d6fb0;
+  }
+  .top-bar .toggle-pill {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 11px; background: white;
+    border: 1px solid #dbe6f2; border-radius: 20px;
+    font-size: 0.82rem; font-weight: 500; color: #2d4e6e;
+    cursor: pointer; user-select: none;
+    transition: 0.15s;
+  }
+  .top-bar .toggle-pill:hover { border-color: #a9c5e2; }
+  .top-bar .toggle-pill input[type="checkbox"] {
+    width: 14px; height: 14px; accent-color: #1d6fb0; cursor: pointer;
+    margin: 0;
+  }
+  .top-bar .toggle-pill .swatch {
+    width: 12px; height: 12px; border-radius: 4px; flex-shrink: 0;
+  }
+  .top-bar .toggle-pill .swatch.vector { background: #2e5a8a; }
+  .top-bar .toggle-pill .swatch.trace  { background: linear-gradient(90deg, #0b62c4, #c4420b, #0b9c4f); }
+  .top-bar .toggle-pill .swatch.force  { background: #c4420b; }
+
+  .motion-group {
+    display: flex; align-items: center; gap: 8px;
+    background: #eef7f1;
+    border: 1px solid #c8e2d3;
+    border-radius: 14px;
+    padding: 5px 12px;
+    flex-wrap: wrap;
+  }
+  .motion-btn {
+    border: none; background: white;
+    border-radius: 10px; padding: 7px 14px; cursor: pointer;
+    font-size: 0.82rem; font-weight: 600; color: #1e7b4c;
+    display: flex; align-items: center; gap: 6px;
+    transition: 0.15s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .motion-btn:hover { background: #e0f0e6; }
+  .motion-btn:disabled {
+    opacity: 0.4; cursor: not-allowed; background: white;
+  }
+  .motion-btn.playing {
+    background: #0b9c4f; color: white;
+  }
+  .motion-btn.playing:hover { background: #0a8043; }
+  .motion-btn.reset {
+    background: #f5f5f5; color: #4d6b8a;
+  }
+  .motion-btn.reset:hover { background: #e8e8e8; }
+  .motion-hint {
+    font-size: 0.72rem; color: #4d6b8a; font-style: italic;
+    margin-left: 4px;
+  }
+  .motion-damping {
+    display: flex; align-items: center; gap: 8px;
+    padding-left: 8px; border-left: 1px solid #c8e2d3;
+  }
+  .motion-damping label {
+    font-size: 0.78rem; font-weight: 600; color: #1e7b4c;
+    white-space: nowrap;
+  }
+  .motion-damping input[type="range"] {
+    width: 90px; height: 6px; -webkit-appearance: none;
+    background: #c8e2d3; border-radius: 10px; outline: none;
+  }
+  .motion-damping input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    background: #0b9c4f; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15); border: 2px solid white;
+  }
+  .motion-damping .value-pill {
+    min-width: 38px; text-align: center;
+    background: #e0f0e6; color: #1e7b4c;
+    padding: 3px 8px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 700;
+  }
+
+  .main-panel { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .canvas-area {
+    background: #ffffff; border-radius: 24px;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.02), 0 4px 12px rgba(0,0,0,0.05);
+    padding: 14px; border: 1px solid #e2eaf2; position: relative;
+  }
+  canvas {
+    display: block; border-radius: 16px; background: #fbfdff;
+    width: 640px; height: 640px; cursor: grab;
+    touch-action: none;
+  }
+  canvas.panning { cursor: grabbing; }
+  canvas.trace-armed { cursor: crosshair; }
+
+  .canvas-banner {
+    position: absolute;
+    top: 22px; left: 50%; transform: translateX(-50%);
+    background: rgba(29, 111, 176, 0.94);
+    color: white; font-size: 0.82rem; font-weight: 600;
+    padding: 8px 20px; border-radius: 40px;
+    box-shadow: 0 6px 18px rgba(29,111,176,0.35);
+    display: none; align-items: center; gap: 8px;
+    pointer-events: none; z-index: 10;
+    backdrop-filter: blur(4px);
+    letter-spacing: 0.2px;
+  }
+  .canvas-banner.visible { display: flex; }
+  .canvas-banner.collision {
+    background: rgba(196, 66, 11, 0.94);
+    box-shadow: 0 6px 18px rgba(196,66,11,0.35);
+  }
+  .canvas-banner .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #7dd3fc;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .canvas-banner.collision .pulse-dot { background: #ffd6b8; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .zoom-badge {
+    position: absolute;
+    top: 22px; left: 22px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid #d0dfef;
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 0.78rem; font-weight: 700;
+    color: #1e5a9c;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    backdrop-filter: blur(4px);
+    z-index: 10;
+    letter-spacing: 0.2px;
+    pointer-events: none;
+    line-height: 1.3;
+  }
+  .zoom-badge .pan-coords {
+    display: block; font-weight: 500; color: #58738c; font-size: 0.68rem;
+    margin-top: 2px;
+  }
+
+  .control-panel {
+    flex: 1; min-width: 320px; background: #f7faff;
+    border-radius: 24px; padding: 20px 20px 24px;
+    border: 1px solid #d6e2f0; box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+    max-height: 92vh; overflow-y: auto;
+  }
+  .control-panel h2 {
+    font-size: 1.3rem; font-weight: 500; color: #1e3b5c;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .wire-list {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 6px; max-height: 280px; overflow-y: auto; padding-right: 6px;
+  }
+  .wire-item {
+    background: white; border-radius: 16px; padding: 10px 12px;
+    border: 1px solid #cfddee; box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+    display: flex; align-items: center; gap: 8px;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.15s;
+    cursor: pointer;
+  }
+  .wire-item.active {
+    border-color: #1d6fb0;
+    box-shadow: 0 0 0 3px rgba(29,111,176,0.15);
+  }
+  .wire-item.selected { background: #e8f2fd; border-color: #6ba3d6; }
+  .wire-item.selected.active { border-color: #1d6fb0; background: #d8e8fb; }
+  .wire-item:hover { border-color: #7ea6d4; }
+  .wire-select {
+    width: 16px; height: 16px; border-radius: 5px;
+    border: 2px solid #b8cde2; background: white;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .wire-select:hover { border-color: #1d6fb0; }
+  .wire-select.checked { background: #1d6fb0; border-color: #1d6fb0; }
+  .wire-select.checked::after {
+    content: "✓"; color: white; font-size: 11px; font-weight: 700; line-height: 1;
+  }
+  .lock-btn {
+    width: 28px; height: 32px; border-radius: 8px;
+    border: 2px solid #d0dfef; background: #eef4fb;
+    color: #1d5a9c; font-size: 1rem; flex-shrink: 0;
+    cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .lock-btn:hover { border-color: #1d6fb0; background: #e0edfc; }
+  .lock-btn.unlocked {
+    background: #e0f0e6; border-color: #9dd3b5; color: #1e7b4c;
+  }
+  .lock-btn.unlocked:hover { border-color: #0b9c4f; background: #d4ebdd; }
+  .direction-btn {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.25rem; font-weight: 600; background: #eef4fb;
+    color: #1d5a9c; flex-shrink: 0; border: 2px solid #d0dfef;
+    cursor: pointer; transition: all 0.15s; user-select: none;
+  }
+  .direction-btn:hover { border-color: #1d6fb0; background: #e0edfc; transform: scale(1.05); }
+  .direction-btn.into { background: #ffe9e9; color: #b33a3a; border-color: #f0c0c0; }
+  .direction-btn.into:hover { border-color: #b33a3a; background: #ffdcdc; }
+  .direction-btn.out { background: #e3f2e9; color: #1e7b4c; border-color: #b8dcc8; }
+  .direction-btn.out:hover { border-color: #1e7b4c; background: #d4ebdd; }
+  .direction-btn.magnet {
+    background: #f3e9fb; color: #6b4fb8; border-color: #d8c8ec;
+    font-size: 1.05rem;
+  }
+  .direction-btn.magnet:hover { border-color: #6b4fb8; background: #e8dbf5; }
+  .wire-info { flex: 1; min-width: 0; }
+  .wire-info .coords {
+    font-size: 0.72rem; color: #58738c; margin-bottom: 4px;
+    font-weight: 500; letter-spacing: 0.2px;
+  }
+  .slider-container { display: flex; align-items: center; gap: 6px; }
+  .slider-container input[type="range"] {
+    flex: 1; height: 6px; -webkit-appearance: none;
+    background: #d0dfef; border-radius: 10px; outline: none; min-width: 40px;
+  }
+  .slider-container input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 15px; height: 15px;
+    background: #1d6fb0; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15); border: 2px solid white;
+  }
+  .slider-container input[type="range"].magnet-slider::-webkit-slider-thumb {
+    background: #6b4fb8;
+  }
+  .current-value {
+    min-width: 42px; font-size: 0.75rem; font-weight: 600; color: #0b2f4f;
+    background: #e2edfb; padding: 3px 6px; border-radius: 20px; text-align: center;
+  }
+  .current-value.magnet { background: #ece3f7; color: #4b3585; }
+  .delete-btn {
+    background: none; border: none; font-size: 1.1rem; color: #8fa6c0;
+    cursor: pointer; padding: 4px 6px; border-radius: 10px;
+    transition: all 0.15s; line-height: 1; flex-shrink: 0;
+  }
+  .delete-btn:hover { background: #ffdede; color: #b33a3a; }
+
+  .section-divider { height: 1px; background: #d6e2f0; margin: 14px 0 12px 0; }
+  .section-title {
+    font-size: 0.75rem; font-weight: 700; color: #4d6b8a;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 10px;
+  }
+
+  .add-wire-buttons { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .add-wire-buttons.three > .btn { flex: 1 1 30%; }
+  .add-wire-buttons.presets > .btn { flex: 1 1 30%; }
+  .btn {
+    background: white; border: 1.5px solid #c3d6ec; border-radius: 40px;
+    padding: 9px 12px; font-size: 0.85rem; font-weight: 500; color: #1e4c7a;
+    cursor: pointer; transition: 0.15s; display: flex;
+    align-items: center; justify-content: center; gap: 5px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  }
+  .btn:hover { background: #e8f0fe; border-color: #90b4dc; box-shadow: 0 4px 10px rgba(50,100,180,0.1); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn:disabled:hover { background: white; border-color: #c3d6ec; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+  .btn-icon { font-size: 1.05rem; line-height: 1; }
+  .btn-magnet {
+    background: #f3e9fb; border-color: #d8c8ec; color: #6b4fb8;
+  }
+  .btn-magnet:hover { background: #e8dbf5; border-color: #b8a0dc; }
+
+  .btn-trace {
+    background: #1d6fb0; border-color: #1d6fb0; color: white;
+    font-weight: 600;
+  }
+  .btn-trace:hover { background: #155a91; border-color: #155a91; }
+  .btn-trace:disabled {
+    background: #cfdae7; border-color: #cfdae7; color: white;
+  }
+  .btn-trace:disabled:hover { background: #cfdae7; border-color: #cfdae7; }
+  .btn-trace.armed {
+    background: #c4420b; border-color: #c4420b;
+    box-shadow: 0 0 0 4px rgba(196,66,11,0.18);
+  }
+  .btn-trace.armed:hover { background: #a83809; border-color: #a83809; }
+
+  .btn-update {
+    background: #0b9c4f; border-color: #0b9c4f; color: white;
+    font-weight: 600;
+  }
+  .btn-update:hover:not(:disabled) { background: #0a8043; border-color: #0a8043; }
+  .btn-update:disabled {
+    background: #cfdae7; border-color: #cfdae7; color: white;
+  }
+  .btn-update:disabled:hover { background: #cfdae7; border-color: #cfdae7; }
+
+  .btn-stream {
+    background: #6b4fb8; border-color: #6b4fb8; color: white;
+    font-weight: 600;
+  }
+  .btn-stream:hover { background: #5a3fa0; border-color: #5a3fa0; }
+
+  .btn-danger { background: white; border-color: #e6c4c4; color: #a53a3a; }
+  .btn-danger:hover { background: #fff0f0; border-color: #d49c9c; }
+
+  .preset-btn {
+    background: #e9f0fa; border-color: #c3d6ec; color: #1e4c7a;
+    font-size: 0.78rem;
+    padding: 9px 8px;
+  }
+  .preset-btn:hover { background: #d8e8fb; border-color: #90b4dc; }
+
+  .grid-info {
+    margin-top: 14px; font-size: 0.75rem; color: #4f6c8a;
+    background: #e9f0fa; border-radius: 14px; padding: 11px 14px;
+    line-height: 1.55; border-left: 4px solid #1d6fb0;
+  }
+  .grid-info strong { color: #103a5c; font-weight: 600; }
+  .grid-info kbd {
+    background: white; border: 1px solid #c3d6ec; border-radius: 5px;
+    padding: 1px 5px; font-family: inherit; font-size: 0.7rem;
+    font-weight: 600; color: #1d5a9c;
+  }
+
+  .legend {
+    display: flex; gap: 16px; margin-top: 8px; font-size: 0.78rem;
+    color: #2d4e6e; align-items: center; flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-symbol {
+    width: 20px; height: 20px; border-radius: 7px;
+    background: #ffe9e9; color: #b33a3a;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    border: 1.5px solid transparent; transition: 0.15s;
+  }
+  .legend-symbol.out { background: #e3f2e9; color: #1e7b4c; }
+  .legend-symbol.magnet { background: #f3e9fb; color: #6b4fb8; font-size: 0.75rem; }
+  .legend-symbol.force { background: #fde8dc; color: #c4420b; font-size: 0.8rem; }
+  .legend-symbol.lock { background: #eef4fb; color: #1d5a9c; font-size: 0.9rem; }
+  .legend-symbol:hover { border-color: #1d6fb0; transform: scale(1.1); }
+
+  .popout {
+    position: fixed;
+    top: 0; left: 0;
+    background: white; border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.25), 0 8px 24px rgba(0,0,0,0.12);
+    border: 1px solid #d0dfef;
+    padding: 0;
+    z-index: 1000;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.15s;
+    max-width: 92vw; max-height: 92vh;
+    display: flex; flex-direction: column;
+  }
+  .popout.visible {
+    opacity: 1; pointer-events: auto;
+  }
+  .popout-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 20px;
+    padding: 14px 20px;
+    border-bottom: 1px solid #e6ecf3;
+    cursor: grab;
+    user-select: none;
+    border-radius: 24px 24px 0 0;
+    background: linear-gradient(to bottom, #fbfdff, #f5f9fe);
+  }
+  .popout-header:hover { background: linear-gradient(to bottom, #f7faff, #eef4fb); }
+  .popout.dragging .popout-header {
+    cursor: grabbing;
+    background: linear-gradient(to bottom, #eef4fb, #e2edfb);
+  }
+  .popout-header .drag-hint {
+    font-size: 0.68rem; color: #8fa6c0;
+    font-weight: 500; letter-spacing: 0.2px;
+    margin-left: auto;
+    margin-right: 10px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .popout-title {
+    font-size: 1.1rem; font-weight: 600; color: #1e3b5c;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .popout-title .live-indicator {
+    font-size: 0.7rem; font-weight: 700;
+    padding: 3px 9px; border-radius: 20px;
+    letter-spacing: 0.4px;
+    background: #e2edfb; color: #1d5a9c;
+  }
+  .popout-title .live-indicator.live {
+    background: #e0f0e6; color: #1e7b4c;
+    animation: livePulse 1.4s ease-in-out infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.55; }
+  }
+  .popout-close {
+    background: #eef4fb; border: none; border-radius: 12px;
+    width: 34px; height: 34px; cursor: pointer;
+    font-size: 1.1rem; color: #4d6b8a;
+    display: flex; align-items: center; justify-content: center;
+    transition: 0.15s;
+    flex-shrink: 0;
+  }
+  .popout-close:hover { background: #d8e6f6; color: #1d6fb0; }
+  .popout-body {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 20px 20px 20px;
+    overflow: auto;
+  }
+  .stream-controls {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: #f3e9fb;
+    border-radius: 14px;
+    border: 1px solid #e0d3f0;
+    flex-wrap: wrap;
+  }
+  .stream-controls .ctrl-block {
+    display: flex; align-items: center; gap: 8px; flex: 1 1 180px;
+    min-width: 160px;
+  }
+  .stream-controls label {
+    font-size: 0.8rem; font-weight: 600; color: #3d2b70;
+    white-space: nowrap;
+  }
+  .stream-controls input[type="range"] {
+    flex: 1; height: 6px; -webkit-appearance: none;
+    background: #d9c8f0; border-radius: 10px; outline: none;
+    min-width: 70px;
+  }
+  .stream-controls input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    background: #6b4fb8; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(107,79,184,0.35); border: 2px solid white;
+  }
+  .stream-controls .value-pill {
+    min-width: 38px; text-align: center;
+    background: #6b4fb8; color: white;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: 700;
+  }
+  .stream-controls .check-inline {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.8rem; font-weight: 600; color: #3d2b70;
+    cursor: pointer; user-select: none;
+  }
+  .stream-controls .check-inline input[type="checkbox"] {
+    width: 15px; height: 15px; accent-color: #6b4fb8; cursor: pointer;
+  }
+  .stream-controls .check-inline.live-check {
+    background: white; padding: 5px 10px;
+    border-radius: 20px; border: 1px solid #d9c8f0;
+  }
+  .stream-controls .check-inline.live-check:hover { border-color: #b8a0dc; }
+  #streamCanvas {
+    display: block;
+    border-radius: 12px;
+    border: 1px solid #dbe6f2;
+    background: #fbfdff;
+    max-width: 100%;
+    height: auto;
+  }
+  .stream-info {
+    font-size: 0.75rem; color: #4f6c8a;
+    background: #f3e9fb; border-radius: 12px;
+    padding: 9px 12px; line-height: 1.5;
+    border-left: 4px solid #6b4fb8;
+  }
+  .stream-info strong { color: #3d2b70; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🧲 Magnetic Field Sandbox <span>wires + magnets</span></h1>
+
+  <div class="top-bar">
+    <div class="top-bar-group zoom-compact">
+      <label>🔍</label>
+      <input type="range" id="zoomSlider" class="zoom-slider" min="0.25" max="8" step="0.01" value="1">
+      <span class="value-pill" id="zoomValue">1.00×</span>
+      <button class="btn-compact" id="zoomResetBtn" title="Reset zoom and pan">Reset</button>
+    </div>
+
+    <div class="top-bar-sep"></div>
+
+    <div class="top-bar-group">
+      <label class="toggle-pill">
+        <input type="checkbox" id="vectorsToggle" checked>
+        <span class="swatch vector"></span>
+        Vectors
+      </label>
+      <label class="toggle-pill">
+        <input type="checkbox" id="tracesToggle" checked>
+        <span class="swatch trace"></span>
+        Traces
+      </label>
+      <label class="toggle-pill">
+        <input type="checkbox" id="forcesToggle">
+        <span class="swatch force"></span>
+        Forces
+      </label>
+    </div>
+
+    <div class="top-bar-sep"></div>
+
+    <div class="motion-group">
+      <button class="motion-btn" id="playBtn">
+        <span id="playIcon">▶</span> <span id="playLabel">Play</span>
+      </button>
+      <button class="motion-btn reset" id="resetMotionBtn" title="Restore positions when Play was last pressed">⏮ Reset</button>
+      <div class="motion-damping">
+        <label>Damping</label>
+        <input type="range" id="dampingSlider" min="0.05" max="4" step="0.05" value="1.4">
+        <span class="value-pill" id="dampingValue">1.40</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-panel">
+    <div class="canvas-area">
+      <div class="zoom-badge" id="zoomBadge">
+        <span id="zoomText">1.00×</span>
+        <span class="pan-coords" id="panText">centre (320, 320)</span>
+      </div>
+      <div class="canvas-banner" id="canvasBanner">
+        <span class="pulse-dot"></span>
+        <span id="bannerText">Click anywhere on the canvas to draw a field line</span>
+      </div>
+      <canvas id="fieldCanvas" width="640" height="640"></canvas>
+    </div>
+
+    <div class="control-panel">
+      <h2><span>⚡</span> Sources &amp; tools</h2>
+
+      <div class="section-title">Add sources</div>
+      <div class="add-wire-buttons three">
+        <button class="btn" id="addIntoBtn"><span class="btn-icon">⊗</span> Into page</button>
+        <button class="btn" id="addOutBtn"><span class="btn-icon">⊙</span> Out of page</button>
+        <button class="btn btn-magnet" id="addMagnetBtn"><span class="btn-icon">🧲</span> Bar magnet</button>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <div class="section-title">Presets</div>
+      <div class="add-wire-buttons presets">
+        <button class="btn preset-btn" id="presetSolenoidBtn">
+          <span class="btn-icon">🌀</span> Solenoid
+        </button>
+        <button class="btn preset-btn" id="presetLoopBtn">
+          <span class="btn-icon">⊙</span> Current loop
+        </button>
+        <button class="btn preset-btn" id="presetHelmholtzBtn">
+          <span class="btn-icon">◎</span> Helmholtz
+        </button>
+      </div>
+      <div class="add-wire-buttons presets" style="margin-top:6px;">
+        <button class="btn preset-btn" id="presetRectLoopBtn">
+          <span class="btn-icon">▭</span> 4-turn loop
+        </button>
+        <button class="btn preset-btn" id="presetMagnetBtn">
+          <span class="btn-icon">🧲</span> Magnet pair
+        </button>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <div class="section-title">Field line tracing</div>
+      <div class="add-wire-buttons">
+        <button class="btn btn-trace" id="drawLinesBtn" title="Traces auto-clear when you press Play">
+          <span class="btn-icon">✏️</span> Draw field lines
+        </button>
+      </div>
+      <div class="add-wire-buttons" style="margin-top:6px;">
+        <button class="btn btn-update" id="updateTracesBtn" title="Re-trace all existing seeds against the current source configuration">
+          <span class="btn-icon">🔄</span> Update traces
+        </button>
+        <button class="btn btn-danger" id="clearTracesBtn">
+          <span class="btn-icon">🧹</span> Clear
+        </button>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <div class="section-title">Automatic field plot</div>
+      <div class="add-wire-buttons">
+        <button class="btn btn-stream" id="streamPlotBtn">
+          <span class="btn-icon">🌊</span> See pretty field
+        </button>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <div class="section-title">Your sources</div>
+      <div id="wireList" class="wire-list"></div>
+
+      <div class="grid-info">
+        <strong>🔓 Unlock</strong> a wire (to translate) or magnet (to rotate) when you press Play.<br>
+        <strong>➕ Add:</strong> <kbd>Shift</kbd>+click = out of page · <kbd>Ctrl</kbd>+click = into page.<br>
+        <strong>🖱️</strong> drag empty canvas to pan · wheel to zoom · drag a source to move it.<br>
+        <strong>🌊 See pretty field</strong> floats freely — you can still interact with everything behind it.
+      </div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-symbol" id="legendInto">⊗</div>
+          <span>Into page</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-symbol out" id="legendOut">⊙</div>
+          <span>Out of page</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-symbol magnet" id="legendMagnet">N/S</div>
+          <span>Magnet</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-symbol lock">🔓</div>
+          <span>Movable</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="popout" id="streamPopout">
+  <div class="popout-header" id="popoutHeader">
+    <div class="popout-title">
+      <span>🌊</span> Pretty field
+      <span class="live-indicator" id="liveIndicator">snapshot</span>
+    </div>
+    <span class="drag-hint">⠿ drag to move</span>
+    <button class="popout-close" id="popoutClose" title="Close (Esc)">✕</button>
+  </div>
+  <div class="popout-body">
+    <div class="stream-controls">
+      <div class="ctrl-block">
+        <label>Lines:</label>
+        <input type="range" id="streamLevelsSlider" min="6" max="120" step="1" value="36">
+        <span class="value-pill" id="streamLevelsValue">36</span>
+      </div>
+      <div class="ctrl-block">
+        <label>Magnet turns:</label>
+        <input type="range" id="magnetTurnsSlider" min="3" max="25" step="1" value="9">
+        <span class="value-pill" id="magnetTurnsValue">9</span>
+      </div>
+      <label class="check-inline">
+        <input type="checkbox" id="streamArrowsToggle" checked>
+        Direction arrows
+      </label>
+      <label class="check-inline live-check" title="Re-render the contour plot as the wires move. Contour levels are frozen when live update is enabled.">
+        <input type="checkbox" id="streamLiveToggle">
+        Live update
+      </label>
+    </div>
+    <canvas id="streamCanvas" width="700" height="700"></canvas>
+    <div class="stream-info">
+      <strong>How to read this:</strong> These are the field lines of the magnetic field — the level curves of the
+      stream function A<sub>z</sub> = −(μ₀/2π) Σ I<sub>i</sub> ln(r<sub>i</sub>), each one forming a closed curve
+      around the current-carrying wires. Arrowheads point along the actual B field at each position.
+      <strong>Live update</strong> re-renders as the wires move, with the level range frozen.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---------- CONFIG ----------
+  const WORLD_SIZE = 640;
+  const CANVAS_SIZE = 640;
+  const GRID_POINTS = 21;
+  const K = 200.0;
+  const KMAG = 60000.0;
+  const DEFAULT_CURRENT = 4.0;
+  const DEFAULT_MAGNET_STRENGTH = 5.0;
+  const WIRE_RADIUS = 16;
+  const HIT_RADIUS = 28;
+  const MAGNET_HALF_LENGTH = 55;
+
+  const GRID_SPACING = WORLD_SIZE / (GRID_POINTS - 1);
+  const TRACE_BOX = 4500;
+
+  let magnetLoopResolution = 9;
+  const MAGNET_LOOP_RESOLUTION_MIN = 3;
+  const MAGNET_LOOP_RESOLUTION_MAX = 25;
+  const MAGNET_LOOP_RESOLUTION_DEFAULT = 9;
+  const MAGNET_LOOP_SCALE = 0.055;
+
+  const ZOOM_MIN = 0.25;
+  const ZOOM_MAX = 8;
+
+  const FORCE_SCALE = 0.06;
+  const FORCE_MIN_LEN = 20;
+  const FORCE_MAX_LEN = 90;
+  const FORCE_COLOR = "#c4420b";
+
+  const POLE_FORCE_SCALE = 0.00002;
+  const POLE_FORCE_MIN_LEN = 18;
+  const POLE_FORCE_MAX_LEN = 90;
+  const POLE_FORCE_COLOR = "#9c2a0b";
+
+  const FIELD_LINE_STEP = 2.0;
+  const FIELD_LINE_MAX_STEPS = 12000;
+  const FIELD_LINE_WIDTH = 2.0;
+  const MIN_FIELD_FOR_LINE = 0.006;
+
+  const ARROW_SPACING = 65;
+  const ARROW_SIZE = 7.5;
+
+  const STREAM_CANVAS = 700;
+  const STREAM_GRID_FULL = 240;
+  const STREAM_GRID_LIVE = 240;
+  const STREAM_LEVELS_MIN = 6;
+  const STREAM_LEVELS_MAX = 120;
+  const STREAM_LEVELS_DEFAULT = 36;
+  const STREAM_RADIUS_FLOOR = 2.0;
+
+  const STREAM_ARROW_SPACING = 90;
+  const STREAM_ARROW_SIZE = 6.5;
+
+  const STREAM_GRAD_STEP = 1.5;
+
+  const LIVE_UPDATE_EVERY_N_FRAMES = 4;
+
+  const STREAM_AUTOTUNE_TARGET = 0.55;
+  const STREAM_AUTOTUNE_CANDIDATES = [1.0, 0.7, 0.5, 0.35, 0.22, 0.14, 0.09];
+
+  const SIM_DT = 1 / 240;
+  const SIM_STEPS_PER_FRAME = 4;
+  let DAMPING = 1.4;
+  const MAX_SPEED = 900;
+  const SOFT_COLLISION_DISTANCE = 26;
+  const WIRE_MAGNET_COLLISION_DISTANCE = 34;
+
+  const ANGULAR_DAMPING = 1.2;
+  const MAX_OMEGA = 8;
+  const MAGNET_TORQUE_SCALE = 1.5;
+
+  // ---------- STATE ----------
+  let wires = [
+    { x: 240, y: 320, current:  4.0, movable: false, vx: 0, vy: 0 }
+  ];
+  let magnets = [
+    { x: 400, y: 320, angle: 0, halfLength: MAGNET_HALF_LENGTH,
+      strength: DEFAULT_MAGNET_STRENGTH,
+      movable: false, omega: 0 }
+  ];
+  let loopOutlines = [];
+
+  let activeWireIndex = -1;
+  let selectedIndices = new Set();
+  let activeMagnetIndex = -1;
+  let selectedMagnetIndices = new Set();
+
+  let zoom = 1;
+  let viewCx = WORLD_SIZE / 2;
+  let viewCy = WORLD_SIZE / 2;
+
+  let isDragging = false;
+  let isPanning = false;
+  let panStartScreen = { x: 0, y: 0 };
+  let panStartView = { cx: 0, cy: 0 };
+
+  let dragOffsetX = 0, dragOffsetY = 0;
+  let dragStartPositions = [];
+  let dragStartMouse = { x: 0, y: 0 };
+  let draggedWireIndex = -1;
+  let draggedMagnetIndex = -1;
+
+  let showVectors = true;
+  let showTraces  = true;
+  let showForces  = false;
+  let traceArmed  = false;
+  let streamLevels = STREAM_LEVELS_DEFAULT;
+  let streamArrows = true;
+  let streamLive   = false;
+  let streamFrameCounter = 0;
+  let frozenLevelRange = null;
+
+  let popoutX = 0;
+  let popoutY = 0;
+  let popoutPosInitialised = false;
+  let isPopoutDragging = false;
+  let popoutDragStartX = 0, popoutDragStartY = 0;
+  let popoutDragStartL = 0, popoutDragStartT = 0;
+
+  let isPlaying = false;
+  let lastFrameTime = 0;
+  let motionLoopRunning = false;
+  let collisionWarningUntil = 0;
+  let playbackSnapshot = null;
+
+  let traces = [];
+  let nextTraceColor = 0;
+  const TRACE_PALETTE = ["#0b62c4", "#c4420b", "#0b9c4f", "#9c0b8c", "#b38f00", "#0b8c9c"];
+
+  // DOM
+  const canvas = document.getElementById('fieldCanvas');
+  const ctx = canvas.getContext('2d');
+  const wireListEl = document.getElementById('wireList');
+  const addIntoBtn = document.getElementById('addIntoBtn');
+  const addOutBtn = document.getElementById('addOutBtn');
+  const addMagnetBtn = document.getElementById('addMagnetBtn');
+  const presetSolenoidBtn = document.getElementById('presetSolenoidBtn');
+  const presetLoopBtn = document.getElementById('presetLoopBtn');
+  const presetHelmholtzBtn = document.getElementById('presetHelmholtzBtn');
+  const presetRectLoopBtn = document.getElementById('presetRectLoopBtn');
+  const presetMagnetBtn = document.getElementById('presetMagnetBtn');
+  const drawLinesBtn = document.getElementById('drawLinesBtn');
+  const updateTracesBtn = document.getElementById('updateTracesBtn');
+  const clearTracesBtn = document.getElementById('clearTracesBtn');
+  const streamPlotBtn = document.getElementById('streamPlotBtn');
+  const legendInto = document.getElementById('legendInto');
+  const legendOut = document.getElementById('legendOut');
+  const legendMagnet = document.getElementById('legendMagnet');
+  const vectorsToggle = document.getElementById('vectorsToggle');
+  const tracesToggle = document.getElementById('tracesToggle');
+  const forcesToggle = document.getElementById('forcesToggle');
+  const canvasBanner = document.getElementById('canvasBanner');
+  const bannerText = document.getElementById('bannerText');
+  const streamPopout = document.getElementById('streamPopout');
+  const popoutHeader = document.getElementById('popoutHeader');
+  const streamCanvas = document.getElementById('streamCanvas');
+  const popoutClose = document.getElementById('popoutClose');
+  const streamLevelsSlider = document.getElementById('streamLevelsSlider');
+  const streamLevelsValue = document.getElementById('streamLevelsValue');
+  const magnetTurnsSlider = document.getElementById('magnetTurnsSlider');
+  const magnetTurnsValue = document.getElementById('magnetTurnsValue');
+  const streamArrowsToggle = document.getElementById('streamArrowsToggle');
+  const streamLiveToggle = document.getElementById('streamLiveToggle');
+  const liveIndicator = document.getElementById('liveIndicator');
+  const zoomSlider = document.getElementById('zoomSlider');
+  const zoomValue = document.getElementById('zoomValue');
+  const zoomResetBtn = document.getElementById('zoomResetBtn');
+  const zoomText = document.getElementById('zoomText');
+  const panText = document.getElementById('panText');
+  const playBtn = document.getElementById('playBtn');
+  const playIcon = document.getElementById('playIcon');
+  const playLabel = document.getElementById('playLabel');
+  const resetMotionBtn = document.getElementById('resetMotionBtn');
+  const dampingSlider = document.getElementById('dampingSlider');
+  const dampingValue = document.getElementById('dampingValue');
+
+  // ---------- UTILITIES ----------
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: (wx - viewCx) * zoom + CANVAS_SIZE / 2,
+      y: (wy - viewCy) * zoom + CANVAS_SIZE / 2
+    };
+  }
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - CANVAS_SIZE / 2) / zoom + viewCx,
+      y: (sy - CANVAS_SIZE / 2) / zoom + viewCy
+    };
+  }
+  function applyWorldTransform() {
+    ctx.setTransform(zoom, 0, 0, zoom,
+                     CANVAS_SIZE / 2 - viewCx * zoom,
+                     CANVAS_SIZE / 2 - viewCy * zoom);
+  }
+  function visibleWorldBounds(marginPx) {
+    const halfW = (CANVAS_SIZE / 2 + (marginPx || 0)) / zoom;
+    const halfH = (CANVAS_SIZE / 2 + (marginPx || 0)) / zoom;
+    return {
+      left:   viewCx - halfW,
+      right:  viewCx + halfW,
+      top:    viewCy - halfH,
+      bottom: viewCy + halfH
+    };
+  }
+
+  function canvasToGrid(px, py) {
+    return {
+      col: clamp(Math.round(px / GRID_SPACING), 0, GRID_POINTS - 1),
+      row: clamp(Math.round(py / GRID_SPACING), 0, GRID_POINTS - 1)
+    };
+  }
+  function gridToCanvas(col, row) {
+    return { x: col * GRID_SPACING, y: row * GRID_SPACING };
+  }
+
+  function onSourceConfigurationChanged() {
+    if (streamLive) {
+      frozenLevelRange = null;
+      if (streamPopout.classList.contains('visible')) {
+        renderStreamPlot();
+      }
+    }
+  }
+
+  // ---------- POPOUT POSITIONING ----------
+  function setPopoutPosition(x, y) {
+    const rect = streamPopout.getBoundingClientRect();
+    const w = rect.width || streamPopout.offsetWidth || 700;
+    const h = rect.height || streamPopout.offsetHeight || 700;
+    const margin = 40;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    popoutX = clamp(x, -(w - margin), vw - margin);
+    popoutY = clamp(y, 0, vh - margin);
+    streamPopout.style.left = popoutX + 'px';
+    streamPopout.style.top  = popoutY + 'px';
+  }
+  function centrePopout() {
+    const rect = streamPopout.getBoundingClientRect();
+    const w = rect.width || streamPopout.offsetWidth || 700;
+    const h = rect.height || streamPopout.offsetHeight || 700;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const x = Math.round((vw - w) / 2 + 100);
+    const y = Math.round((vh - h) / 2 + 40);
+    setPopoutPosition(x, y);
+  }
+  function initPopoutPositionIfNeeded() {
+    if (!popoutPosInitialised) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          centrePopout();
+          popoutPosInitialised = true;
+        });
+      });
+    } else {
+      setPopoutPosition(popoutX, popoutY);
+    }
+  }
+
+  popoutHeader.addEventListener('mousedown', e => {
+    if (e.target.closest('.popout-close')) return;
+    e.preventDefault();
+    isPopoutDragging = true;
+    popoutDragStartX = e.clientX;
+    popoutDragStartY = e.clientY;
+    popoutDragStartL = popoutX;
+    popoutDragStartT = popoutY;
+    streamPopout.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isPopoutDragging) return;
+    const dx = e.clientX - popoutDragStartX;
+    const dy = e.clientY - popoutDragStartY;
+    setPopoutPosition(popoutDragStartL + dx, popoutDragStartT + dy);
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', () => {
+    if (isPopoutDragging) {
+      isPopoutDragging = false;
+      streamPopout.classList.remove('dragging');
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (streamPopout.classList.contains('visible')) {
+      setPopoutPosition(popoutX, popoutY);
+    }
+  });
+
+  // ---------- PHYSICS ----------
+  function magnetPoles(m) {
+    const dx = Math.cos(m.angle) * m.halfLength;
+    const dy = Math.sin(m.angle) * m.halfLength;
+    return [
+      { x: m.x + dx, y: m.y + dy, q:  m.strength },
+      { x: m.x - dx, y: m.y - dy, q: -m.strength }
+    ];
+  }
+
+  function computeFieldAt(px, py, excludeWire, excludeMagnet) {
+    let bx = 0, by = 0;
+    for (let wi = 0; wi < wires.length; wi++) {
+      if (wi === excludeWire) continue;
+      const w = wires[wi];
+      const dx = px - w.x, dy = py - w.y;
+      const r2 = dx*dx + dy*dy;
+      if (r2 < 1.44) continue;
+      bx += K * w.current * ( dy) / r2;
+      by += K * w.current * (-dx) / r2;
+    }
+    for (let mi = 0; mi < magnets.length; mi++) {
+      if (mi === excludeMagnet) continue;
+      const m = magnets[mi];
+      for (const p of magnetPoles(m)) {
+        const dx = px - p.x, dy = py - p.y;
+        const r2 = dx*dx + dy*dy;
+        const r = Math.sqrt(r2);
+        if (r < 3) continue;
+        const r3 = r2 * r;
+        bx += KMAG * p.q * dx / r3;
+        by += KMAG * p.q * dy / r3;
+      }
+    }
+    return { bx, by };
+  }
+  function fieldMagnitude(px, py) {
+    const { bx, by } = computeFieldAt(px, py);
+    return Math.sqrt(bx*bx + by*by);
+  }
+
+  // ---------- FORCES ----------
+  function wireWireForce(wi, wj) {
+    const dx = wi.x - wj.x;
+    const dy = wi.y - wj.y;
+    const d2 = dx*dx + dy*dy;
+    const d = Math.sqrt(d2);
+    if (d < 4) return { fx: 0, fy: 0 };
+    const mag = -K * wi.current * wj.current / d2;
+    return { fx: mag * dx, fy: mag * dy };
+  }
+
+  function computeForces() {
+    const wireForces = wires.map(() => ({ fx: 0, fy: 0 }));
+    const poleForces = magnets.map(() => [ {fx:0,fy:0}, {fx:0,fy:0} ]);
+
+    for (let i = 0; i < wires.length; i++) {
+      for (let j = 0; j < wires.length; j++) {
+        if (i === j) continue;
+        const f = wireWireForce(wires[i], wires[j]);
+        wireForces[i].fx += f.fx;
+        wireForces[i].fy += f.fy;
+      }
+    }
+    for (let i = 0; i < wires.length; i++) {
+      const wi = wires[i];
+      let bmx = 0, bmy = 0;
+      for (const m of magnets) {
+        for (const p of magnetPoles(m)) {
+          const dx = wi.x - p.x, dy = wi.y - p.y;
+          const r2 = dx*dx + dy*dy;
+          const r = Math.sqrt(r2);
+          if (r < 4) continue;
+          const r3 = r2 * r;
+          bmx += KMAG * p.q * dx / r3;
+          bmy += KMAG * p.q * dy / r3;
+        }
+      }
+      const scale = K / 200.0;
+      wireForces[i].fx += scale * wi.current * ( bmy);
+      wireForces[i].fy += scale * wi.current * (-bmx);
+    }
+
+    for (let mi = 0; mi < magnets.length; mi++) {
+      const polesI = magnetPoles(magnets[mi]);
+      for (let pi = 0; pi < 2; pi++) {
+        const pI = polesI[pi];
+        for (let mj = 0; mj < magnets.length; mj++) {
+          if (mi === mj) continue;
+          const polesJ = magnetPoles(magnets[mj]);
+          for (let pj = 0; pj < 2; pj++) {
+            const pJ = polesJ[pj];
+            const dx = pI.x - pJ.x;
+            const dy = pI.y - pJ.y;
+            const r2 = dx*dx + dy*dy;
+            const r = Math.sqrt(r2);
+            if (r < 3) continue;
+            const Fmag = KMAG * pI.q * pJ.q / r2;
+            poleForces[mi][pi].fx += Fmag * (dx / r);
+            poleForces[mi][pi].fy += Fmag * (dy / r);
+          }
+        }
+        let bwx = 0, bwy = 0;
+        for (const w of wires) {
+          const dx = pI.x - w.x, dy = pI.y - w.y;
+          const r2 = dx*dx + dy*dy;
+          if (r2 < 1.44) continue;
+          bwx += K * w.current * ( dy) / r2;
+          bwy += K * w.current * (-dx) / r2;
+        }
+        const poleWireCoupling = 3.0;
+        poleForces[mi][pi].fx += poleWireCoupling * pI.q * bwx;
+        poleForces[mi][pi].fy += poleWireCoupling * pI.q * bwy;
+      }
+    }
+
+    return { wireForces, poleForces };
+  }
+
+  function computeMagnetTorque(mi) {
+    const m = magnets[mi];
+    const cx = m.x, cy = m.y;
+    const { bx, by } = computeFieldAt(cx, cy, -1, mi);
+    const mx = m.strength * 2 * m.halfLength * Math.cos(m.angle);
+    const my = m.strength * 2 * m.halfLength * Math.sin(m.angle);
+    return mx * by - my * bx;
+  }
+
+  // ---------- MOTION ----------
+  function stepMotion(dt) {
+    // Use the same force computation as the display, so the arrows and
+    // the motion are guaranteed to agree.
+    const { wireForces } = computeForces();
+    const n = wires.length;
+    const fx = wireForces.map(f => f.fx);
+    const fy = wireForces.map(f => f.fy);
+
+    const damping = Math.exp(-DAMPING * dt);
+
+    for (let i = 0; i < n; i++) {
+      const w = wires[i];
+      if (!w.movable) {
+        w.vx = 0; w.vy = 0;
+        continue;
+      }
+      w.vx = (w.vx + fx[i] * dt) * damping;
+      w.vy = (w.vy + fy[i] * dt) * damping;
+      const speed = Math.hypot(w.vx, w.vy);
+      if (speed > MAX_SPEED) {
+        w.vx = w.vx / speed * MAX_SPEED;
+        w.vy = w.vy / speed * MAX_SPEED;
+      }
+      w.x += w.vx * dt;
+      w.y += w.vy * dt;
+    }
+
+    const angDamp = Math.exp(-ANGULAR_DAMPING * dt);
+    for (let mi = 0; mi < magnets.length; mi++) {
+      const m = magnets[mi];
+      if (!m.movable) {
+        m.omega = 0;
+        continue;
+      }
+      const torque = computeMagnetTorque(mi);
+      const inertia = Math.max(1, m.strength * m.halfLength * m.halfLength);
+      const alpha = (torque * MAGNET_TORQUE_SCALE) / inertia;
+      m.omega = (m.omega + alpha * dt) * angDamp;
+      if (Math.abs(m.omega) > MAX_OMEGA) {
+        m.omega = Math.sign(m.omega) * MAX_OMEGA;
+      }
+      m.angle += m.omega * dt;
+    }
+  }
+
+  function checkCollision() {
+    // Wire-wire
+    for (let i = 0; i < wires.length; i++) {
+      for (let j = i + 1; j < wires.length; j++) {
+        if (!wires[i].movable && !wires[j].movable) continue;
+        const dx = wires[i].x - wires[j].x;
+        const dy = wires[i].y - wires[j].y;
+        const d2 = dx*dx + dy*dy;
+        if (d2 < SOFT_COLLISION_DISTANCE * SOFT_COLLISION_DISTANCE) return true;
+      }
+    }
+    // Wire-magnet: check the wire's distance to the magnet's centre and to
+    // each of its two poles.  If any is closer than the soft threshold, we
+    // declare a collision.
+    for (let i = 0; i < wires.length; i++) {
+      const w = wires[i];
+      if (!w.movable) continue;
+      for (let mi = 0; mi < magnets.length; mi++) {
+        const m = magnets[mi];
+        const dcx = w.x - m.x, dcy = w.y - m.y;
+        const dc2 = dcx*dcx + dcy*dcy;
+        const centreLimit = WIRE_MAGNET_COLLISION_DISTANCE + m.halfLength;
+        if (dc2 < centreLimit * centreLimit) return true;
+        for (const p of magnetPoles(m)) {
+          const dpx = w.x - p.x, dpy = w.y - p.y;
+          const dp2 = dpx*dpx + dpy*dpy;
+          if (dp2 < WIRE_MAGNET_COLLISION_DISTANCE * WIRE_MAGNET_COLLISION_DISTANCE) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function anyMovableSources() {
+    return wires.some(w => w.movable) || magnets.some(m => m.movable);
+  }
+
+  function capturePlaybackSnapshot() {
+    playbackSnapshot = {
+      wireStates: wires.map(w => ({ x: w.x, y: w.y, vx: w.vx, vy: w.vy })),
+      magnetStates: magnets.map(m => ({ angle: m.angle, omega: m.omega }))
+    };
+  }
+  function restorePlaybackSnapshot() {
+    if (!playbackSnapshot) return;
+    wires.forEach((w, i) => {
+      const s = playbackSnapshot.wireStates[i];
+      if (!s) return;
+      w.x = s.x; w.y = s.y; w.vx = s.vx; w.vy = s.vy;
+    });
+    magnets.forEach((m, i) => {
+      const s = playbackSnapshot.magnetStates[i];
+      if (!s) return;
+      m.angle = s.angle; m.omega = s.omega;
+    });
+  }
+
+  function setPlayState(playing) {
+    if (playing && !anyMovableSources()) return;
+    isPlaying = playing;
+    playIcon.textContent = playing ? '❚❚' : '▶';
+    playLabel.textContent = playing ? 'Pause' : 'Play';
+    playBtn.classList.toggle('playing', playing);
+    drawLinesBtn.disabled = playing;
+    updateTracesBtn.disabled = playing;
+    if (playing) {
+      if (traceArmed) setTraceArmed(false);
+      if (!motionLoopRunning) {
+        motionLoopRunning = true;
+        lastFrameTime = 0;
+        requestAnimationFrame(motionLoop);
+      }
+    } else {
+      lastFrameTime = 0;
+      if (streamLive && streamPopout.classList.contains('visible')) {
+        renderStreamPlot(false);
+      }
+    }
+  }
+
+  function startPlay() {
+    if (!anyMovableSources()) return;
+    if (!playbackSnapshot) capturePlaybackSnapshot();
+    if (traces.length > 0) {
+      traces = [];
+      nextTraceColor = 0;
+    }
+    setPlayState(true);
+  }
+
+  function pausePlay() {
+    setPlayState(false);
+  }
+
+  function resetMotion() {
+    setPlayState(false);
+    restorePlaybackSnapshot();
+    wires.forEach(w => { w.vx = 0; w.vy = 0; });
+    magnets.forEach(m => { m.omega = 0; });
+    playbackSnapshot = null;
+    draw();
+    if (streamLive && streamPopout.classList.contains('visible')) {
+      renderStreamPlot(false);
+    }
+  }
+
+  function motionLoop(timestamp) {
+    if (!isPlaying) {
+      motionLoopRunning = false;
+      return;
+    }
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    let realDt = (timestamp - lastFrameTime) / 1000;
+    lastFrameTime = timestamp;
+    if (realDt > 0.05) realDt = 0.05;
+
+    const nominalFrame = SIM_DT * SIM_STEPS_PER_FRAME;
+    const scale = realDt > 0 ? clamp(realDt / nominalFrame, 0.25, 4.0) : 1.0;
+
+    let collide = false;
+    for (let s = 0; s < SIM_STEPS_PER_FRAME; s++) {
+      stepMotion(SIM_DT * scale);
+      if (checkCollision()) { collide = true; break; }
+    }
+
+    draw();
+
+    if (streamLive && streamPopout.classList.contains('visible')) {
+      streamFrameCounter++;
+      if (streamFrameCounter >= LIVE_UPDATE_EVERY_N_FRAMES) {
+        streamFrameCounter = 0;
+        renderStreamPlot(true);
+      }
+    }
+
+    if (collide) {
+      motionLoopRunning = false;
+      pausePlay();
+      showBanner('Sources too close — motion paused', true, 2600);
+      return;
+    }
+
+    requestAnimationFrame(motionLoop);
+  }
+
+  function showBanner(text, isCollision, durationMs) {
+    bannerText.textContent = text;
+    canvasBanner.classList.add('visible');
+    canvasBanner.classList.toggle('collision', !!isCollision);
+    if (isCollision) {
+      const until = performance.now() + (durationMs || 0);
+      collisionWarningUntil = until;
+      setTimeout(() => {
+        if (performance.now() >= collisionWarningUntil - 20) {
+          if (traceArmed) {
+            bannerText.textContent = 'Click anywhere on the canvas to draw a field line';
+            canvasBanner.classList.remove('collision');
+          } else {
+            canvasBanner.classList.remove('visible');
+            canvasBanner.classList.remove('collision');
+          }
+        }
+      }, durationMs + 20);
+    }
+  }
+
+  // ---------- FIELD-LINE TRACING ----------
+  function unitField(x, y) {
+    const { bx, by } = computeFieldAt(x, y);
+    const m = Math.hypot(bx, by);
+    if (m < 1e-9) return null;
+    return { x: bx/m, y: by/m, m };
+  }
+  function rk4Step(x, y, h, sign) {
+    const k1 = unitField(x, y);                                     if (!k1 || k1.m < MIN_FIELD_FOR_LINE) return null;
+    const k2 = unitField(x + sign*h*0.5*k1.x, y + sign*h*0.5*k1.y); if (!k2 || k2.m < MIN_FIELD_FOR_LINE) return null;
+    const k3 = unitField(x + sign*h*0.5*k2.x, y + sign*h*0.5*k2.y); if (!k3 || k3.m < MIN_FIELD_FOR_LINE) return null;
+    const k4 = unitField(x + sign*h*k3.x,     y + sign*h*k3.y);     if (!k4 || k4.m < MIN_FIELD_FOR_LINE) return null;
+    const dx = (k1.x + 2*k2.x + 2*k3.x + k4.x) / 6;
+    const dy = (k1.y + 2*k2.y + 2*k3.y + k4.y) / 6;
+    return { x: x + sign*h*dx, y: y + sign*h*dy };
+  }
+  function traceHalfLine(startX, startY, direction) {
+    const pts = [];
+    let x = startX, y = startY;
+    const sign = direction;
+    for (let i = 0; i < FIELD_LINE_MAX_STEPS; i++) {
+      if (x < -TRACE_BOX || x > TRACE_BOX || y < -TRACE_BOX || y > TRACE_BOX) break;
+      pts.push({ x, y });
+      const m = fieldMagnitude(x, y);
+      let h = FIELD_LINE_STEP;
+      if (m > 6) h *= 0.4;
+      else if (m > 2) h *= 0.7;
+      const next = rk4Step(x, y, h, sign);
+      if (!next) break;
+      if (i > 30) {
+        const dxs = next.x - startX, dys = next.y - startY;
+        if (dxs*dxs + dys*dys < 4) { pts.push({ x: startX, y: startY }); break; }
+      }
+      x = next.x; y = next.y;
+    }
+    return pts;
+  }
+  function buildFullLineThrough(seedX, seedY) {
+    const fwd = traceHalfLine(seedX, seedY, 1);
+    const bwd = traceHalfLine(seedX, seedY, -1);
+    bwd.reverse();
+    return bwd.concat(fwd);
+  }
+
+  // ---------- RENDERING ----------
+  function drawBackgroundGrid() {
+    const b = visibleWorldBounds(60);
+    const step = GRID_SPACING;
+    const startX = Math.floor(b.left / step) * step;
+    const startY = Math.floor(b.top / step) * step;
+    const endX = b.right;
+    const endY = b.bottom;
+    const nx = Math.min(400, Math.ceil((endX - startX) / step) + 1);
+    const ny = Math.min(400, Math.ceil((endY - startY) / step) + 1);
+
+    ctx.save();
+    ctx.strokeStyle = "#e4ecf5";
+    ctx.lineWidth = 1 / zoom;
+    for (let i = 0; i < nx; i++) {
+      const x = startX + i * step;
+      ctx.beginPath();
+      ctx.moveTo(x, b.top); ctx.lineTo(x, b.bottom);
+      ctx.stroke();
+    }
+    for (let j = 0; j < ny; j++) {
+      const y = startY + j * step;
+      ctx.beginPath();
+      ctx.moveTo(b.left, y); ctx.lineTo(b.right, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWorldBoundary() {
+    ctx.save();
+    ctx.strokeStyle = "#c8d8ea";
+    ctx.lineWidth = 2 / zoom;
+    ctx.setLineDash([10 / zoom, 6 / zoom]);
+    ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawVectors() {
+    ctx.save();
+    const stepPx = CANVAS_SIZE / (GRID_POINTS - 1);
+    const arrowScale = 2.4;
+    const maxLenPx = stepPx * 0.85;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let gy = 0; gy < GRID_POINTS; gy++) {
+      for (let gx = 0; gx < GRID_POINTS; gx++) {
+        const sx = gx * stepPx;
+        const sy = gy * stepPx;
+        const w = screenToWorld(sx, sy);
+        const { bx, by } = computeFieldAt(w.x, w.y);
+        const mag = Math.hypot(bx, by);
+        if (mag < 0.001) continue;
+        const ux = bx/mag, uy = by/mag;
+        const len = clamp(mag * arrowScale, 4, maxLenPx);
+        const half = len/2;
+        const ex0 = sx - ux*half, ey0 = sy - uy*half;
+        const ex1 = sx + ux*half, ey1 = sy + uy*half;
+        ctx.beginPath();
+        ctx.moveTo(ex0, ey0); ctx.lineTo(ex1, ey1);
+        ctx.strokeStyle = "#2e5a8a"; ctx.lineWidth = 2.2; ctx.stroke();
+        const hs = Math.min(8, len * 0.4);
+        if (hs > 2) {
+          const a = Math.atan2(uy, ux), ha = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(ex1, ey1);
+          ctx.lineTo(ex1 - hs*Math.cos(a - ha), ey1 - hs*Math.sin(a - ha));
+          ctx.lineTo(ex1 - hs*Math.cos(a + ha), ey1 - hs*Math.sin(a + ha));
+          ctx.closePath();
+          ctx.fillStyle = "#2e5a8a"; ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawArrowhead(c, x, y, angle, size, color) {
+    const ha = 0.5;
+    c.beginPath();
+    c.moveTo(x + size*Math.cos(angle), y + size*Math.sin(angle));
+    c.lineTo(x - size*Math.cos(angle - ha), y - size*Math.sin(angle - ha));
+    c.lineTo(x - size*Math.cos(angle + ha), y - size*Math.sin(angle + ha));
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+
+  function drawTracedLine(points, color, widthWorld) {
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = widthWorld;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
+
+    let accumulated = ARROW_SPACING * 0.5;
+    for (let i = 1; i < points.length; i++) {
+      const p0 = points[i-1];
+      const p1 = points[i];
+      const sdx = p1.x - p0.x, sdy = p1.y - p0.y;
+      const segLen = Math.hypot(sdx, sdy);
+      if (segLen < 1e-6) continue;
+      let pos = 0;
+      while (accumulated + (segLen - pos) >= ARROW_SPACING) {
+        const step = ARROW_SPACING - accumulated;
+        pos += step;
+        const t = pos / segLen;
+        const ax = p0.x + sdx * t;
+        const ay = p0.y + sdy * t;
+        const angle = Math.atan2(sdy, sdx);
+        drawArrowhead(ctx, ax, ay, angle, ARROW_SIZE, color);
+        accumulated = 0;
+      }
+      accumulated += (segLen - pos);
+    }
+    ctx.restore();
+  }
+
+  function drawTraces() {
+    for (const tr of traces) {
+      drawTracedLine(tr.points, tr.color, FIELD_LINE_WIDTH);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(tr.seedX, tr.seedY, 5, 0, Math.PI*2);
+      ctx.fillStyle = tr.color;
+      ctx.fill();
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawLoopOutlines() {
+    ctx.save();
+    for (const loop of loopOutlines) {
+      if (loop.kind === "hline" || loop.kind === "vline") {
+        ctx.beginPath();
+        ctx.moveTo(loop.x, loop.y);
+        ctx.lineTo(loop.x + loop.w, loop.y + loop.h);
+        ctx.strokeStyle = loop.color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        const r = 14;
+        const { x, y, w, h, color } = loop;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawForceArrow(x, y, ux, uy, len, color, headSize) {
+    const endX = x + ux * len;
+    const endY = y + uy * len;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(endX, endY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    const angle = Math.atan2(uy, ux);
+    const ha = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(endX, endY);
+    ctx.lineTo(endX - headSize*Math.cos(angle - ha), endY - headSize*Math.sin(angle - ha));
+    ctx.lineTo(endX - headSize*Math.cos(angle + ha), endY - headSize*Math.sin(angle + ha));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawForces() {
+    const { wireForces, poleForces } = computeForces();
+
+    ctx.save();
+    for (let i = 0; i < wires.length; i++) {
+      const { fx, fy } = wireForces[i];
+      const mag = Math.hypot(fx, fy);
+      if (mag < 1e-9) continue;
+      let len = FORCE_SCALE * mag;
+      len = clamp(len, FORCE_MIN_LEN, FORCE_MAX_LEN);
+      const ux = fx / mag, uy = fy / mag;
+      const w = wires[i];
+      const startX = w.x + ux * (WIRE_RADIUS + 4);
+      const startY = w.y + uy * (WIRE_RADIUS + 4);
+      drawForceArrow(startX, startY, ux, uy, len, FORCE_COLOR, 11);
+    }
+    ctx.restore();
+
+    ctx.save();
+    for (let mi = 0; mi < magnets.length; mi++) {
+      const poles = magnetPoles(magnets[mi]);
+      for (let pi = 0; pi < 2; pi++) {
+        const { fx, fy } = poleForces[mi][pi];
+        const mag = Math.hypot(fx, fy);
+        if (mag < 1e-12) continue;
+        let len = POLE_FORCE_SCALE * mag;
+        len = clamp(len, POLE_FORCE_MIN_LEN, POLE_FORCE_MAX_LEN);
+        const ux = fx / mag, uy = fy / mag;
+        const gap = 14;
+        const p = poles[pi];
+        const startX = p.x + ux * gap;
+        const startY = p.y + uy * gap;
+        drawForceArrow(startX, startY, ux, uy, len, POLE_FORCE_COLOR, 9);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawWiresAndMagnets() {
+    drawLoopOutlines();
+
+    ctx.save();
+    wires.forEach((w, idx) => {
+      const x = w.x, y = w.y;
+      const isInto = w.current < 0;
+      const isOut  = w.current > 0;
+      const absI = Math.abs(w.current);
+      const isActive = (idx === activeWireIndex) && activeMagnetIndex === -1;
+      const isSelected = selectedIndices.has(idx);
+
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(x, y, WIRE_RADIUS + 7, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(29,111,176,0.13)";
+        ctx.fill();
+      }
+
+      if (w.movable) {
+        ctx.beginPath();
+        ctx.arc(x, y, WIRE_RADIUS + 5, 0, Math.PI*2);
+        ctx.strokeStyle = "rgba(11,156,79,0.6)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.beginPath();
+      ctx.arc(x, y, WIRE_RADIUS, 0, Math.PI*2);
+      ctx.fillStyle = isInto ? "#fce4e4" : (isOut ? "#e0f0e6" : "#f0f0f0");
+      ctx.fill();
+      ctx.strokeStyle = isActive ? "#1d6fb0"
+                       : (isSelected ? "#1d6fb0"
+                       : (isInto ? "#b33a3a" : (isOut ? "#1e7b4c" : "#888")));
+      ctx.lineWidth = (isActive || isSelected) ? 4 : 2.5;
+      ctx.stroke();
+
+      ctx.font = "bold 24px 'Segoe UI', 'Arial', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (isInto)      { ctx.fillStyle = "#b33a3a"; ctx.fillText("⊗", x, y+1); }
+      else if (isOut)  { ctx.fillStyle = "#1e7b4c"; ctx.fillText("⊙", x, y+1); }
+      else             { ctx.fillStyle = "#555";    ctx.fillText("○", x, y+1); }
+
+      ctx.font = "bold 12px 'Segoe UI', 'Arial', sans-serif";
+      ctx.fillStyle = "#1a3a5a";
+      ctx.shadowColor = "white"; ctx.shadowBlur = 5;
+      ctx.fillText(absI.toFixed(1) + " A", x, y - 28);
+      ctx.shadowColor = "transparent";
+    });
+    ctx.restore();
+
+    ctx.save();
+    magnets.forEach((m, idx) => {
+      const isActive = (idx === activeMagnetIndex);
+      const isSelected = selectedMagnetIndices.has(idx);
+      const dx = Math.cos(m.angle) * m.halfLength;
+      const dy = Math.sin(m.angle) * m.halfLength;
+      const nx = m.x + dx, ny = m.y + dy;
+      const sx = m.x - dx, sy = m.y - dy;
+      const perpX = -Math.sin(m.angle);
+      const perpY =  Math.cos(m.angle);
+      const halfW = 14;
+
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.halfLength + 14, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(107,79,184,0.14)";
+        ctx.fill();
+      }
+
+      if (m.movable) {
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.halfLength + 6, 0, Math.PI*2);
+        ctx.strokeStyle = "rgba(11,156,79,0.6)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(nx + perpX * halfW, ny + perpY * halfW);
+      ctx.lineTo(nx - perpX * halfW, ny - perpY * halfW);
+      ctx.closePath();
+      ctx.fillStyle = "#e88a8a";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(sx + perpX * halfW, sy + perpY * halfW);
+      ctx.lineTo(sx - perpX * halfW, sy - perpY * halfW);
+      ctx.closePath();
+      ctx.fillStyle = "#8ab0e8";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(nx + perpX * halfW, ny + perpY * halfW);
+      ctx.lineTo(sx + perpX * halfW, sy + perpY * halfW);
+      ctx.lineTo(sx - perpX * halfW, sy - perpY * halfW);
+      ctx.lineTo(nx - perpX * halfW, ny - perpY * halfW);
+      ctx.closePath();
+      ctx.strokeStyle = isActive ? "#1d6fb0" : (isSelected ? "#6b4fb8" : "#4a4a4a");
+      ctx.lineWidth = (isActive || isSelected) ? 3.5 : 2;
+      ctx.stroke();
+
+      ctx.font = "bold 15px 'Segoe UI', 'Arial', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#6a1a1a"; ctx.fillText("N", nx, ny);
+      ctx.fillStyle = "#1a2f6a"; ctx.fillText("S", sx, sy);
+
+      ctx.font = "bold 12px 'Segoe UI', 'Arial', sans-serif";
+      ctx.fillStyle = "#4b3585";
+      ctx.shadowColor = "white"; ctx.shadowBlur = 5;
+      ctx.fillText(m.strength.toFixed(1), m.x, m.y - m.halfLength - 18);
+      ctx.shadowColor = "transparent";
+    });
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    ctx.save();
+    applyWorldTransform();
+    drawBackgroundGrid();
+    drawWorldBoundary();
+    ctx.restore();
+
+    if (showTraces) {
+      ctx.save();
+      applyWorldTransform();
+      drawTraces();
+      ctx.restore();
+    }
+
+    ctx.save();
+    applyWorldTransform();
+    drawWiresAndMagnets();
+    ctx.restore();
+
+    if (showForces) {
+      ctx.save();
+      applyWorldTransform();
+      drawForces();
+      ctx.restore();
+    }
+
+    if (showVectors) {
+      drawVectors();
+    }
+
+    zoomText.textContent = zoom.toFixed(2) + '×';
+    panText.textContent = `centre (${Math.round(viewCx)}, ${Math.round(viewCy)})`;
+    zoomValue.textContent = zoom.toFixed(2) + '×';
+  }
+
+  // ---------- SOURCE LIST ----------
+  function renderWireList() {
+    if (wires.length === 0 && magnets.length === 0) {
+      wireListEl.innerHTML = `<div style="color:#7d96b0;text-align:center;padding:16px;background:#eef4fb;border-radius:16px;font-style:italic;font-size:0.85rem;">No sources yet. Use the buttons above, or Shift/Ctrl-click the canvas.</div>`;
+      return;
+    }
+    let html = '';
+    wires.forEach((w, index) => {
+      const isInto = w.current < 0;
+      const absI = Math.abs(w.current);
+      const cls = isInto ? 'into' : 'out';
+      const sym = isInto ? '⊗' : '⊙';
+      const active = (index === activeWireIndex) && activeMagnetIndex === -1;
+      const selected = selectedIndices.has(index);
+      const lockCls = w.movable ? 'unlocked' : '';
+      const lockSym = w.movable ? '🔓' : '🔒';
+      html += `
+        <div class="wire-item ${active ? 'active' : ''} ${selected ? 'selected' : ''}" data-kind="wire" data-index="${index}">
+          <div class="wire-select ${selected ? 'checked' : ''}" data-kind="wire" data-index="${index}" title="Select for group drag"></div>
+          <div class="lock-btn ${lockCls}" data-kind="wire" data-index="${index}" title="${w.movable ? 'Unlocked — this wire can move' : 'Locked — click to allow motion'}">${lockSym}</div>
+          <div class="direction-btn ${cls}" data-kind="wire" data-index="${index}" title="Click to flip direction">${sym}</div>
+          <div class="wire-info">
+            <div class="coords">x: ${Math.round(w.x)} , y: ${Math.round(w.y)}</div>
+            <div class="slider-container">
+              <input type="range" min="0" max="10" step="0.1" value="${absI}" data-kind="wire" data-index="${index}" class="current-slider">
+              <span class="current-value">${absI.toFixed(1)} A</span>
+            </div>
+          </div>
+          <button class="delete-btn" data-kind="wire" data-index="${index}" title="Delete">✕</button>
+        </div>`;
+    });
+    magnets.forEach((m, index) => {
+      const active = (index === activeMagnetIndex);
+      const selected = selectedMagnetIndices.has(index);
+      const deg = Math.round(m.angle * 180 / Math.PI);
+      const lockCls = m.movable ? 'unlocked' : '';
+      const lockSym = m.movable ? '🔓' : '🔒';
+      html += `
+        <div class="wire-item ${active ? 'active' : ''} ${selected ? 'selected' : ''}" data-kind="magnet" data-index="${index}">
+          <div class="wire-select ${selected ? 'checked' : ''}" data-kind="magnet" data-index="${index}" title="Select for group drag"></div>
+          <div class="lock-btn ${lockCls}" data-kind="magnet" data-index="${index}" title="${m.movable ? 'Unlocked — this magnet can rotate' : 'Locked — click to allow rotation'}">${lockSym}</div>
+          <div class="direction-btn magnet" data-kind="magnet" data-index="${index}" title="Click to rotate 15°">🧲</div>
+          <div class="wire-info">
+            <div class="coords">x: ${Math.round(m.x)} , y: ${Math.round(m.y)} · ${deg}°</div>
+            <div class="slider-container">
+              <input type="range" min="0.5" max="10" step="0.1" value="${m.strength}" data-kind="magnet" data-index="${index}" class="current-slider magnet-slider">
+              <span class="current-value magnet">${m.strength.toFixed(1)}</span>
+            </div>
+          </div>
+          <button class="delete-btn" data-kind="magnet" data-index="${index}" title="Delete">✕</button>
+        </div>`;
+    });
+    wireListEl.innerHTML = html;
+
+    document.querySelectorAll('.current-slider').forEach(sl => {
+      sl.addEventListener('input', e => {
+        const kind = e.target.dataset.kind;
+        const idx = +e.target.dataset.index;
+        const val = parseFloat(e.target.value);
+        if (kind === 'wire') {
+          const w = wires[idx];
+          if (!w) return;
+          const sign = w.current < 0 ? -1 : 1;
+          w.current = sign * val;
+          e.target.closest('.slider-container').querySelector('.current-value')
+            .textContent = val.toFixed(1) + ' A';
+        } else {
+          const m = magnets[idx];
+          if (!m) return;
+          m.strength = val;
+          e.target.closest('.slider-container').querySelector('.current-value')
+            .textContent = val.toFixed(1);
+        }
+        draw();
+        onSourceConfigurationChanged();
+      });
+      sl.addEventListener('change', e => e.target.blur());
+      sl.addEventListener('pointerup', e => e.target.blur());
+    });
+
+    document.querySelectorAll('.direction-btn').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        const kind = e.target.closest('.direction-btn').dataset.kind;
+        const idx = +e.target.closest('.direction-btn').dataset.index;
+        if (kind === 'wire') {
+          if (wires[idx]) {
+            wires[idx].current = -wires[idx].current;
+            renderWireList(); draw();
+            onSourceConfigurationChanged();
+          }
+        } else {
+          if (magnets[idx]) {
+            magnets[idx].angle += Math.PI / 12;
+            magnets[idx].omega = 0;
+            renderWireList(); draw();
+            onSourceConfigurationChanged();
+          }
+        }
+      });
+    });
+
+    document.querySelectorAll('.lock-btn').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        const kind = e.target.dataset.kind;
+        const idx = +e.target.dataset.index;
+        if (kind === 'wire' && wires[idx]) {
+          if (isPlaying) {
+            showBanner('Pause motion to change locks', true, 1800);
+            return;
+          }
+          wires[idx].movable = !wires[idx].movable;
+          renderWireList(); draw();
+        } else if (kind === 'magnet' && magnets[idx]) {
+          if (isPlaying) {
+            showBanner('Pause motion to change locks', true, 1800);
+            return;
+          }
+          magnets[idx].movable = !magnets[idx].movable;
+          renderWireList(); draw();
+        }
+      });
+    });
+
+    document.querySelectorAll('.delete-btn').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        if (isPlaying) {
+          showBanner('Pause motion before deleting', true, 1800);
+          return;
+        }
+        const kind = e.target.dataset.kind;
+        const idx = +e.target.dataset.index;
+        if (kind === 'wire') deleteWire(idx);
+        else deleteMagnet(idx);
+      });
+    });
+
+    document.querySelectorAll('.wire-select').forEach(cb => {
+      cb.addEventListener('click', e => {
+        e.stopPropagation();
+        const kind = e.target.dataset.kind;
+        const idx = +e.target.dataset.index;
+        if (kind === 'wire') toggleWireSelection(idx);
+        else toggleMagnetSelection(idx);
+      });
+    });
+
+    document.querySelectorAll('.wire-item').forEach(item => {
+      item.addEventListener('click', e => {
+        if (e.target.closest('.direction-btn') || e.target.closest('.delete-btn') ||
+            e.target.closest('.wire-select') || e.target.closest('.current-slider') ||
+            e.target.closest('.lock-btn')) return;
+        const kind = item.dataset.kind;
+        const idx = +item.dataset.index;
+        if (kind === 'wire') {
+          activeWireIndex = idx; activeMagnetIndex = -1;
+        } else {
+          activeMagnetIndex = idx; activeWireIndex = -1;
+        }
+        renderWireList(); draw();
+      });
+    });
+  }
+
+  // ---------- SELECTION ----------
+  function toggleWireSelection(idx) {
+    if (selectedIndices.has(idx)) selectedIndices.delete(idx);
+    else selectedIndices.add(idx);
+    renderWireList(); draw();
+  }
+  function toggleMagnetSelection(idx) {
+    if (selectedMagnetIndices.has(idx)) selectedMagnetIndices.delete(idx);
+    else selectedMagnetIndices.add(idx);
+    renderWireList(); draw();
+  }
+  function selectAll() {
+    selectedIndices = new Set(wires.map((_, i) => i));
+    selectedMagnetIndices = new Set(magnets.map((_, i) => i));
+    renderWireList(); draw();
+  }
+  function deleteWire(idx) {
+    wires.splice(idx, 1);
+    selectedIndices.clear();
+    activeWireIndex = -1;
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+  function deleteMagnet(idx) {
+    magnets.splice(idx, 1);
+    selectedMagnetIndices.clear();
+    activeMagnetIndex = -1;
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+  function deleteSelected() {
+    if (isPlaying) return;
+    const hasSel = selectedIndices.size > 0 || selectedMagnetIndices.size > 0;
+    if (!hasSel) {
+      if (activeWireIndex >= 0 && activeWireIndex < wires.length) deleteWire(activeWireIndex);
+      else if (activeMagnetIndex >= 0 && activeMagnetIndex < magnets.length) deleteMagnet(activeMagnetIndex);
+      return;
+    }
+    const wireIdxs = Array.from(selectedIndices).sort((a, b) => b - a);
+    for (const i of wireIdxs) wires.splice(i, 1);
+    const magIdxs = Array.from(selectedMagnetIndices).sort((a, b) => b - a);
+    for (const i of magIdxs) magnets.splice(i, 1);
+    selectedIndices.clear();
+    selectedMagnetIndices.clear();
+    activeWireIndex = -1;
+    activeMagnetIndex = -1;
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  // ---------- ADD SOURCES ----------
+  function addWireAt(x, y, sign) {
+    if (isPlaying) return;
+    const cx = clamp(x, -200, WORLD_SIZE + 200);
+    const cy = clamp(y, -200, WORLD_SIZE + 200);
+    const { col, row } = canvasToGrid(cx, cy);
+    const { x: sx, y: sy } = gridToCanvas(col, row);
+    wires.push({ x: sx, y: sy, current: sign * DEFAULT_CURRENT, movable: false, vx: 0, vy: 0 });
+    activeWireIndex = wires.length - 1;
+    activeMagnetIndex = -1;
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+  function addMagnetAt(x, y, angle) {
+    if (isPlaying) return;
+    const cx = clamp(x, 40, WORLD_SIZE - 40);
+    const cy = clamp(y, 40, WORLD_SIZE - 40);
+    magnets.push({
+      x: cx, y: cy,
+      angle: angle !== undefined ? angle : 0,
+      halfLength: MAGNET_HALF_LENGTH,
+      strength: DEFAULT_MAGNET_STRENGTH,
+      movable: false, omega: 0
+    });
+    activeMagnetIndex = magnets.length - 1;
+    activeWireIndex = -1;
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  // ---------- PRESETS ----------
+  function clearAll() {
+    wires = [];
+    magnets = [];
+    loopOutlines = [];
+    selectedIndices.clear();
+    selectedMagnetIndices.clear();
+    activeWireIndex = -1;
+    activeMagnetIndex = -1;
+  }
+
+  function presetSolenoid() {
+    if (isPlaying) pausePlay();
+    clearAll();
+    const n = 7;
+    const cx = WORLD_SIZE / 2;
+    const cy = WORLD_SIZE / 2;
+    const spacing = 55;
+    const startY = cy - ((n - 1) / 2) * spacing;
+    for (let i = 0; i < n; i++) {
+      wires.push({ x: cx - 70, y: startY + i * spacing, current: -3.5, movable: false, vx: 0, vy: 0 });
+      wires.push({ x: cx + 70, y: startY + i * spacing, current:  3.5, movable: false, vx: 0, vy: 0 });
+    }
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  function presetLoop() {
+    if (isPlaying) pausePlay();
+    clearAll();
+    const cx = WORLD_SIZE / 2;
+    const cy = WORLD_SIZE / 2;
+    wires.push({ x: cx, y: cy, current: 8.0, movable: false, vx: 0, vy: 0 });
+    const ringR = 140;
+    const numRing = 12;
+    for (let i = 0; i < numRing; i++) {
+      const a = (i / numRing) * Math.PI * 2;
+      wires.push({
+        x: cx + Math.cos(a) * ringR,
+        y: cy + Math.sin(a) * ringR,
+        current: -0.55,
+        movable: false, vx: 0, vy: 0
+      });
+    }
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  function presetHelmholtz() {
+    if (isPlaying) pausePlay();
+    clearAll();
+    const cx = WORLD_SIZE / 2;
+    const cy = WORLD_SIZE / 2;
+    const spacing = 110;
+    wires.push({ x: cx - 55, y: cy - spacing, current: -3.0, movable: false, vx: 0, vy: 0 });
+    wires.push({ x: cx + 55, y: cy - spacing, current:  3.0, movable: false, vx: 0, vy: 0 });
+    wires.push({ x: cx - 55, y: cy + spacing, current: -3.0, movable: false, vx: 0, vy: 0 });
+    wires.push({ x: cx + 55, y: cy + spacing, current:  3.0, movable: false, vx: 0, vy: 0 });
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  function presetRectLoop() {
+    if (isPlaying) pausePlay();
+    clearAll();
+    const cx = WORLD_SIZE / 2;
+    const cy = WORLD_SIZE / 2;
+
+    const clusterHalfWidth = 26;
+    const clusterHalfHeight = 26;
+    const clusterSeparation = 160;
+
+    const leftCx  = cx - clusterSeparation / 2;
+    const rightCx = cx + clusterSeparation / 2;
+
+    const offsets = [
+      { dx: -clusterHalfWidth / 2, dy: -clusterHalfHeight / 2 },
+      { dx: +clusterHalfWidth / 2, dy: -clusterHalfHeight / 2 },
+      { dx: -clusterHalfWidth / 2, dy: +clusterHalfHeight / 2 },
+      { dx: +clusterHalfWidth / 2, dy: +clusterHalfHeight / 2 }
+    ];
+
+    for (const off of offsets) {
+      wires.push({ x: leftCx + off.dx, y: cy + off.dy, current: +3.0, movable: false, vx: 0, vy: 0 });
+      wires.push({ x: rightCx + off.dx, y: cy + off.dy, current: -3.0, movable: false, vx: 0, vy: 0 });
+    }
+
+    loopOutlines.push({
+      x: leftCx - clusterHalfWidth - 14,
+      y: cy - clusterHalfHeight - 14,
+      w: clusterHalfWidth * 2 + 28,
+      h: clusterHalfHeight * 2 + 28,
+      color: "#6b4fb8"
+    });
+    loopOutlines.push({
+      x: rightCx - clusterHalfWidth - 14,
+      y: cy - clusterHalfHeight - 14,
+      w: clusterHalfWidth * 2 + 28,
+      h: clusterHalfHeight * 2 + 28,
+      color: "#6b4fb8"
+    });
+
+    const barTopY = cy - clusterHalfHeight - 55;
+    const barBotY = cy + clusterHalfHeight + 55;
+    const hLineX  = leftCx - clusterHalfWidth - 14;
+    const hLineW  = (rightCx + clusterHalfWidth + 14) - hLineX;
+
+    loopOutlines.push({ x: hLineX, y: barTopY, w: hLineW, h: 0, color: "#6b4fb8", kind: "hline" });
+    loopOutlines.push({ x: hLineX, y: barBotY, w: hLineW, h: 0, color: "#6b4fb8", kind: "hline" });
+
+    loopOutlines.push({ x: leftCx - clusterHalfWidth - 14, y: barTopY, w: 0,
+      h: (cy - clusterHalfHeight - 14) - barTopY, color: "#6b4fb8", kind: "vline" });
+    loopOutlines.push({ x: leftCx - clusterHalfWidth - 14, y: (cy + clusterHalfHeight + 14),
+      w: 0, h: barBotY - (cy + clusterHalfHeight + 14), color: "#6b4fb8", kind: "vline" });
+    loopOutlines.push({ x: rightCx + clusterHalfWidth + 14, y: barTopY,
+      w: 0, h: (cy - clusterHalfHeight - 14) - barTopY, color: "#6b4fb8", kind: "vline" });
+    loopOutlines.push({ x: rightCx + clusterHalfWidth + 14, y: (cy + clusterHalfHeight + 14),
+      w: 0, h: barBotY - (cy + clusterHalfHeight + 14), color: "#6b4fb8", kind: "vline" });
+
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  function presetMagnetPair() {
+    if (isPlaying) pausePlay();
+    clearAll();
+    const cx = WORLD_SIZE / 2;
+    const cy = WORLD_SIZE / 2;
+    magnets.push({
+      x: cx - 130, y: cy,
+      angle: 0,
+      halfLength: MAGNET_HALF_LENGTH,
+      strength: 6.0,
+      movable: false, omega: 0
+    });
+    magnets.push({
+      x: cx + 130, y: cy,
+      angle: 0,
+      halfLength: MAGNET_HALF_LENGTH,
+      strength: 6.0,
+      movable: false, omega: 0
+    });
+    renderWireList(); draw();
+    onSourceConfigurationChanged();
+  }
+
+  // ---------- TRACE MODE ----------
+  function setTraceArmed(armed) {
+    traceArmed = armed;
+    drawLinesBtn.classList.toggle('armed', armed);
+    canvas.classList.toggle('trace-armed', armed);
+    if (armed) {
+      drawLinesBtn.innerHTML = '<span class="btn-icon">✓</span> Tracing armed';
+      canvasBanner.classList.add('visible');
+      canvasBanner.classList.remove('collision');
+      bannerText.textContent = 'Click anywhere on the canvas to draw a field line';
+    } else {
+      drawLinesBtn.innerHTML = '<span class="btn-icon">✏️</span> Draw field lines';
+      canvasBanner.classList.remove('visible');
+      canvasBanner.classList.remove('collision');
+    }
+  }
+
+  function addTraceAt(wx, wy) {
+    if (fieldMagnitude(wx, wy) < MIN_FIELD_FOR_LINE) return;
+    const points = buildFullLineThrough(wx, wy);
+    if (points.length < 4) return;
+    const color = TRACE_PALETTE[nextTraceColor % TRACE_PALETTE.length];
+    nextTraceColor++;
+    traces.push({ points, seedX: wx, seedY: wy, color });
+    if (!showTraces) {
+      showTraces = true;
+      tracesToggle.checked = true;
+    }
+    draw();
+  }
+
+  function updateAllTraces() {
+    if (isPlaying) return;
+    if (traces.length === 0) return;
+    for (const tr of traces) {
+      const newPoints = buildFullLineThrough(tr.seedX, tr.seedY);
+      if (newPoints.length >= 2) tr.points = newPoints;
+      else tr.points = [];
+    }
+    if (!showTraces) {
+      showTraces = true;
+      tracesToggle.checked = true;
+    }
+    draw();
+  }
+
+  // ---------- STREAM-FUNCTION PLOT ----------
+  function magnetLoopContributions(m) {
+    const contributions = [];
+    const n = magnetLoopResolution;
+    if (n < 1) return contributions;
+    const axisX = Math.cos(m.angle);
+    const axisY = Math.sin(m.angle);
+    const perpX = -Math.sin(m.angle);
+    const perpY =  Math.cos(m.angle);
+    const loopRadius = 16;
+    const sliceSpacing = (2 * m.halfLength) / n;
+    const loopCurrent = (m.strength / n) * (sliceSpacing / 8) * MAGNET_LOOP_SCALE * 200;
+
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n * 2 - 1;
+      const cx = m.x + axisX * m.halfLength * t;
+      const cy = m.y + axisY * m.halfLength * t;
+      contributions.push({
+        x: cx + perpX * loopRadius,
+        y: cy + perpY * loopRadius,
+        current: -loopCurrent
+      });
+      contributions.push({
+        x: cx - perpX * loopRadius,
+        y: cy - perpY * loopRadius,
+        current: +loopCurrent
+      });
+    }
+    return contributions;
+  }
+
+  function streamFunction(x, y) {
+    let value = 0;
+    for (const w of wires) {
+      const dx = x - w.x, dy = y - w.y;
+      const r2 = dx*dx + dy*dy;
+      const r = Math.max(Math.sqrt(r2), STREAM_RADIUS_FLOOR);
+      value -= (K / 200.0) * w.current * Math.log(r);
+    }
+    for (const m of magnets) {
+      const loops = magnetLoopContributions(m);
+      for (const l of loops) {
+        const dx = x - l.x, dy = y - l.y;
+        const r2 = dx*dx + dy*dy;
+        const r = Math.max(Math.sqrt(r2), STREAM_RADIUS_FLOOR);
+        value -= (K / 200.0) * l.current * Math.log(r);
+      }
+    }
+    return value;
+  }
+
+  function streamFieldAt(x, y) {
+    const h = STREAM_GRAD_STEP;
+    const a_xp = streamFunction(x + h, y);
+    const a_xm = streamFunction(x - h, y);
+    const a_yp = streamFunction(x, y + h);
+    const a_ym = streamFunction(x, y - h);
+    const dAdy = (a_yp - a_ym) / (2 * h);
+    const dAdx = (a_xp - a_xm) / (2 * h);
+    return { bx: -dAdy, by: dAdx };
+  }
+
+  function marchingSquares(grid, N, level) {
+    const segments = [];
+    const interp = (v1, v2) => (level - v1) / (v2 - v1);
+
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) {
+        const v00 = grid[j][i];
+        const v10 = grid[j][i+1];
+        const v11 = grid[j+1][i+1];
+        const v01 = grid[j+1][i];
+
+        const c0 = v00 >= level;
+        const c1 = v10 >= level;
+        const c2 = v11 >= level;
+        const c3 = v01 >= level;
+
+        const idx = (c0 ? 1 : 0) | (c1 ? 2 : 0) | (c2 ? 4 : 0) | (c3 ? 8 : 0);
+        if (idx === 0 || idx === 15) continue;
+
+        const bPt = () => { const t = interp(v00, v10); return [i + t, j]; };
+        const rPt = () => { const t = interp(v10, v11); return [i + 1, j + t]; };
+        const tPt = () => { const t = interp(v01, v11); return [i + t, j + 1]; };
+        const lPt = () => { const t = interp(v00, v01); return [i, j + t]; };
+
+        const push = (p1, p2) => segments.push({
+          x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1]
+        });
+
+        switch (idx) {
+          case 1: case 14: push(lPt(), bPt()); break;
+          case 2: case 13: push(bPt(), rPt()); break;
+          case 3: case 12: push(lPt(), rPt()); break;
+          case 4: case 11: push(rPt(), tPt()); break;
+          case 5: push(lPt(), tPt()); push(bPt(), rPt()); break;
+          case 6: case 9: push(bPt(), tPt()); break;
+          case 7: case 8: push(lPt(), tPt()); break;
+          case 10: push(lPt(), bPt()); push(rPt(), tPt()); break;
+          default: break;
+        }
+      }
+    }
+    return segments;
+  }
+
+  function drawArrowsOnContour(sctx, segments, color, W) {
+    let acc = STREAM_ARROW_SPACING * 0.5;
+    for (const s of segments) {
+      let segLen = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+      if (segLen < 1e-6) continue;
+      while (acc + segLen >= STREAM_ARROW_SPACING) {
+        const step = STREAM_ARROW_SPACING - acc;
+        const t = step / segLen;
+        const ax = s.x1 + (s.x2 - s.x1) * t;
+        const ay = s.y1 + (s.y2 - s.y1) * t;
+        const wx = (ax / W) * WORLD_SIZE;
+        const wy = (ay / W) * WORLD_SIZE;
+        const { bx, by } = streamFieldAt(wx, wy);
+        const bmag = Math.hypot(bx, by);
+        if (bmag > 1e-9) {
+          const angle = Math.atan2(by, bx);
+          drawArrowhead(sctx, ax, ay, angle, STREAM_ARROW_SIZE, color);
+        }
+        acc = 0;
+        s.x1 = ax; s.y1 = ay;
+        segLen = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+        if (segLen < 1e-6) break;
+      }
+      acc += segLen;
+    }
+  }
+
+  function totalSegmentLength(segs) {
+    let total = 0;
+    for (const s of segs) {
+      total += Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+    }
+    return total;
+  }
+
+  function autotuneLevelRange(grid, N, requestedLevels) {
+    const samples = [];
+    for (let j = 0; j <= N; j++) {
+      const row = grid[j];
+      for (let i = 0; i <= N; i++) samples.push(row[i]);
+    }
+    samples.sort((a, b) => a - b);
+    const n = samples.length;
+    const median = samples[Math.floor(n / 2)];
+    const trueMin = samples[0];
+    const trueMax = samples[n - 1];
+    const halfSpanAbove = trueMax - median;
+    const halfSpanBelow = median - trueMin;
+
+    const minLengthPx = STREAM_CANVAS * 0.05;
+
+    let best = null;
+    for (const scale of STREAM_AUTOTUNE_CANDIDATES) {
+      const lo = median - halfSpanBelow * scale;
+      const hi = median + halfSpanAbove * scale;
+      if (!isFinite(lo) || !isFinite(hi) || hi <= lo) continue;
+
+      const sideLevels = Math.max(2, Math.floor((requestedLevels - 1) / 2));
+      const testLevels = [median];
+      for (let k = 1; k <= sideLevels; k++) {
+        const v = lo + (hi - lo) * (k / (sideLevels + 1));
+        testLevels.push(v);
+      }
+      let productive = 0;
+      for (const level of testLevels) {
+        const segs = marchingSquares(grid, N, level);
+        if (segs.length > 0 && totalSegmentLength(segs) > minLengthPx) {
+          productive++;
+        }
+      }
+      const frac = productive / testLevels.length;
+      best = { lo, hi, scale, frac };
+      if (frac >= STREAM_AUTOTUNE_TARGET) {
+        return { lo, hi, trueMin, trueMax, median, scale, frac, tuned: true };
+      }
+    }
+    if (best) {
+      return {
+        lo: best.lo, hi: best.hi,
+        trueMin, trueMax, median,
+        scale: best.scale, frac: best.frac, tuned: false
+      };
+    }
+    return {
+      lo: trueMin, hi: trueMax,
+      trueMin, trueMax, median,
+      scale: 1, frac: 0, tuned: false
+    };
+  }
+
+  function renderStreamPlot(isLive) {
+    const live = !!isLive;
+    const W = STREAM_CANVAS;
+    const H = STREAM_CANVAS;
+    streamCanvas.width = W;
+    streamCanvas.height = H;
+    const sctx = streamCanvas.getContext('2d');
+
+    sctx.fillStyle = "#fbfdff";
+    sctx.fillRect(0, 0, W, H);
+
+    const N = live ? STREAM_GRID_LIVE : STREAM_GRID_FULL;
+
+    const grid = [];
+    for (let j = 0; j <= N; j++) {
+      const row = [];
+      const y = (j / N) * WORLD_SIZE;
+      for (let i = 0; i <= N; i++) {
+        const x = (i / N) * WORLD_SIZE;
+        row.push(streamFunction(x, y));
+      }
+      grid.push(row);
+    }
+
+    const effectiveLevels = streamLevels;
+
+    let lo, hi, dbgInfo;
+    if (live && frozenLevelRange !== null) {
+      ({ lo, hi } = frozenLevelRange);
+      dbgInfo = frozenLevelRange;
+    } else {
+      const range = autotuneLevelRange(grid, N, effectiveLevels);
+      lo = range.lo;
+      hi = range.hi;
+      dbgInfo = range;
+      if (live) frozenLevelRange = range;
+    }
+
+    const sideLevels = Math.max(2, Math.floor((effectiveLevels - 1) / 2));
+    const levels = [ (lo + hi) * 0.5 ];
+    for (let k = 1; k <= sideLevels; k++) {
+      const v = lo + (hi - lo) * (k / (sideLevels + 1));
+      levels.push(v);
+    }
+
+    sctx.lineCap = "round";
+
+    let drawnLines = 0;
+    for (const level of levels) {
+      const segs = marchingSquares(grid, N, level);
+      if (segs.length === 0) continue;
+      drawnLines++;
+
+      const mid = (lo + hi) * 0.5;
+      const halfRange = (hi - lo) * 0.5;
+      const t = clamp(Math.abs(level - mid) / Math.max(halfRange, 1e-9), 0, 1);
+      let color;
+      if (level > mid) {
+        const r = Math.round(200 - 80 * (1 - t));
+        const g = Math.round(80 + 60 * t);
+        const b = Math.round(50 + 40 * t);
+        color = `rgba(${r},${g},${b},${0.45 + 0.45 * t})`;
+      } else {
+        const r = Math.round(40 + 40 * t);
+        const g = Math.round(80 + 60 * t);
+        const b = Math.round(190 - 60 * (1 - t));
+        color = `rgba(${r},${g},${b},${0.45 + 0.45 * t})`;
+      }
+
+      sctx.strokeStyle = color;
+      sctx.lineWidth = 1.4;
+
+      sctx.beginPath();
+      const pxSegs = [];
+      for (const s of segs) {
+        const x1 = (s.x1 / N) * W;
+        const y1 = (s.y1 / N) * H;
+        const x2 = (s.x2 / N) * W;
+        const y2 = (s.y2 / N) * H;
+        sctx.moveTo(x1, y1);
+        sctx.lineTo(x2, y2);
+        pxSegs.push({ x1, y1, x2, y2 });
+      }
+      sctx.stroke();
+
+      if (streamArrows) drawArrowsOnContour(sctx, pxSegs, color, W);
+    }
+
+    for (const w of wires) {
+      const x = (w.x / WORLD_SIZE) * W;
+      const y = (w.y / WORLD_SIZE) * H;
+      const isInto = w.current < 0;
+      const isOut  = w.current > 0;
+
+      sctx.beginPath();
+      sctx.arc(x, y, 12, 0, Math.PI*2);
+      sctx.fillStyle = isInto ? "#fce4e4" : (isOut ? "#e0f0e6" : "#f0f0f0");
+      sctx.fill();
+      sctx.strokeStyle = isInto ? "#b33a3a" : (isOut ? "#1e7b4c" : "#888");
+      sctx.lineWidth = 2;
+      sctx.stroke();
+
+      sctx.font = "bold 18px 'Segoe UI', 'Arial', sans-serif";
+      sctx.textAlign = "center"; sctx.textBaseline = "middle";
+      if (isInto)      { sctx.fillStyle = "#b33a3a"; sctx.fillText("⊗", x, y+1); }
+      else if (isOut)  { sctx.fillStyle = "#1e7b4c"; sctx.fillText("⊙", x, y+1); }
+      else             { sctx.fillStyle = "#555";    sctx.fillText("○", x, y+1); }
+    }
+
+    const scale = W / WORLD_SIZE;
+    for (const m of magnets) {
+      const dx = Math.cos(m.angle) * m.halfLength * scale;
+      const dy = Math.sin(m.angle) * m.halfLength * scale;
+      const mx = m.x * scale, my = m.y * scale;
+      const nx = mx + dx, ny = my + dy;
+      const sx = mx - dx, sy = my - dy;
+      const perpX = -Math.sin(m.angle) * 10;
+      const perpY =  Math.cos(m.angle) * 10;
+
+      sctx.beginPath();
+      sctx.moveTo(mx, my);
+      sctx.lineTo(nx + perpX, ny + perpY);
+      sctx.lineTo(nx - perpX, ny - perpY);
+      sctx.closePath();
+      sctx.fillStyle = "#e88a8a";
+      sctx.fill();
+      sctx.beginPath();
+      sctx.moveTo(mx, my);
+      sctx.lineTo(sx + perpX, sy + perpY);
+      sctx.lineTo(sx - perpX, sy - perpY);
+      sctx.closePath();
+      sctx.fillStyle = "#8ab0e8";
+      sctx.fill();
+      sctx.beginPath();
+      sctx.moveTo(nx + perpX, ny + perpY);
+      sctx.lineTo(sx + perpX, sy + perpY);
+      sctx.lineTo(sx - perpX, sy - perpY);
+      sctx.lineTo(nx - perpX, ny - perpY);
+      sctx.closePath();
+      sctx.strokeStyle = "#4a4a4a";
+      sctx.lineWidth = 1.6;
+      sctx.stroke();
+
+      sctx.font = "bold 12px 'Segoe UI', 'Arial', sans-serif";
+      sctx.textAlign = "center"; sctx.textBaseline = "middle";
+      sctx.fillStyle = "#6a1a1a"; sctx.fillText("N", nx, ny);
+      sctx.fillStyle = "#1a2f6a"; sctx.fillText("S", sx, sy);
+    }
+
+    sctx.font = "13px 'Segoe UI', monospace";
+    sctx.fillStyle = "#7d96b0";
+    sctx.textAlign = "left";
+    sctx.textBaseline = "top";
+    const tag = live ? "live" : "snapshot";
+    sctx.fillText("Field lines · " + drawnLines + "/" + levels.length + " drawn · " + magnetLoopResolution + " magnet turns · " + tag, 12, 12);
+
+    sctx.font = "11px 'Segoe UI', monospace";
+    sctx.fillStyle = "#b8c6d6";
+    sctx.textAlign = "right";
+    sctx.textBaseline = "top";
+    const dbg = "range [" + lo.toFixed(2) + ", " + hi.toFixed(2) + "]"
+              + "  tune " + (dbgInfo.scale !== undefined ? dbgInfo.scale.toFixed(2) : "?")
+              + "  frac " + (dbgInfo.frac !== undefined ? (dbgInfo.frac * 100).toFixed(0) + "%" : "?")
+              + "  grid " + N + "×" + N;
+    sctx.fillText(dbg, W - 12, 12);
+  }
+
+  // ---------- CANVAS INTERACTION ----------
+  function getCanvasCoords(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (canvas.width / r.width),
+      y: (e.clientY - r.top ) * (canvas.height / r.height)
+    };
+  }
+
+  function findWireAtScreen(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    const radiusWorld = HIT_RADIUS / zoom;
+    for (let i = wires.length - 1; i >= 0; i--) {
+      const wire = wires[i];
+      const dx = w.x - wire.x, dy = w.y - wire.y;
+      if (dx*dx + dy*dy <= radiusWorld * radiusWorld) return i;
+    }
+    return -1;
+  }
+  function findMagnetAtScreen(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    for (let i = magnets.length - 1; i >= 0; i--) {
+      const m = magnets[i];
+      const cos = Math.cos(-m.angle), sin = Math.sin(-m.angle);
+      const dx = w.x - m.x, dy = w.y - m.y;
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      const pad = 6 / zoom;
+      if (Math.abs(lx) <= m.halfLength + pad && Math.abs(ly) <= 18 / zoom + pad) return i;
+    }
+    return -1;
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    const { x: sx, y: sy } = getCanvasCoords(e);
+    const wIdx = findWireAtScreen(sx, sy);
+    const mIdx = wIdx === -1 ? findMagnetAtScreen(sx, sy) : -1;
+
+    if (traceArmed && wIdx === -1 && mIdx === -1 && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const wp = screenToWorld(sx, sy);
+      addTraceAt(wp.x, wp.y);
+      e.preventDefault();
+      return;
+    }
+
+    if (wIdx !== -1 || mIdx !== -1) {
+      if (isPlaying) {
+        showBanner('Pause motion to drag sources', true, 1800);
+        e.preventDefault();
+        return;
+      }
+      isDragging = true;
+      dragStartMouse = { x: sx, y: sy };
+      dragStartPositions = [];
+
+      if (wIdx !== -1) {
+        activeWireIndex = wIdx;
+        activeMagnetIndex = -1;
+        draggedWireIndex = wIdx;
+        draggedMagnetIndex = -1;
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          toggleWireSelection(wIdx);
+          isDragging = false;
+          renderWireList(); draw();
+          e.preventDefault();
+          return;
+        }
+        if (!selectedIndices.has(wIdx)) {
+          selectedIndices.clear();
+          selectedIndices.add(wIdx);
+        }
+        for (const i of selectedIndices) {
+          dragStartPositions.push({ kind: 'wire', index: i, x: wires[i].x, y: wires[i].y });
+        }
+        dragOffsetX = sx - worldToScreen(wires[wIdx].x, wires[wIdx].y).x;
+        dragOffsetY = sy - worldToScreen(wires[wIdx].x, wires[wIdx].y).y;
+      } else {
+        activeMagnetIndex = mIdx;
+        activeWireIndex = -1;
+        draggedMagnetIndex = mIdx;
+        draggedWireIndex = -1;
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          toggleMagnetSelection(mIdx);
+          isDragging = false;
+          renderWireList(); draw();
+          e.preventDefault();
+          return;
+        }
+        if (!selectedMagnetIndices.has(mIdx)) {
+          selectedMagnetIndices.clear();
+          selectedMagnetIndices.add(mIdx);
+        }
+        for (const i of selectedMagnetIndices) {
+          dragStartPositions.push({ kind: 'magnet', index: i, x: magnets[i].x, y: magnets[i].y });
+        }
+        dragOffsetX = sx - worldToScreen(magnets[mIdx].x, magnets[mIdx].y).x;
+        dragOffsetY = sy - worldToScreen(magnets[mIdx].x, magnets[mIdx].y).y;
+      }
+      canvas.classList.add('dragging');
+      renderWireList(); draw();
+      e.preventDefault();
+      return;
+    }
+
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      const wp = screenToWorld(sx, sy);
+      if (e.ctrlKey || e.metaKey) {
+        addWireAt(wp.x, wp.y, -1);
+      } else {
+        addWireAt(wp.x, wp.y, +1);
+      }
+      e.preventDefault();
+      return;
+    }
+
+    isPanning = true;
+    panStartScreen = { x: sx, y: sy };
+    panStartView = { cx: viewCx, cy: viewCy };
+    canvas.classList.add('panning');
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    const { x: sx, y: sy } = getCanvasCoords(e);
+
+    if (isPanning) {
+      const dxScreen = sx - panStartScreen.x;
+      const dyScreen = sy - panStartScreen.y;
+      viewCx = panStartView.cx - dxScreen / zoom;
+      viewCy = panStartView.cy - dyScreen / zoom;
+      const lim = 3 * WORLD_SIZE;
+      viewCx = clamp(viewCx, -lim, WORLD_SIZE + lim);
+      viewCy = clamp(viewCy, -lim, WORLD_SIZE + lim);
+      draw();
+      e.preventDefault();
+      return;
+    }
+
+    if (!isDragging) {
+      if (traceArmed) canvas.style.cursor = 'crosshair';
+      else canvas.style.cursor = 'grab';
+      return;
+    }
+
+    if (dragStartPositions.length <= 1) {
+      const w = screenToWorld(sx - dragOffsetX, sy - dragOffsetY);
+      if (draggedWireIndex !== -1) {
+        const wire = wires[draggedWireIndex];
+        if (wire) {
+          wire.x = clamp(w.x, -300, WORLD_SIZE + 300);
+          wire.y = clamp(w.y, -300, WORLD_SIZE + 300);
+          wire.vx = 0; wire.vy = 0;
+          const { col, row } = canvasToGrid(wire.x, wire.y);
+          const snapped = gridToCanvas(col, row);
+          wire.x = snapped.x; wire.y = snapped.y;
+        }
+      } else if (draggedMagnetIndex !== -1) {
+        const m = magnets[draggedMagnetIndex];
+        if (m) {
+          m.x = clamp(w.x, m.halfLength, WORLD_SIZE - m.halfLength);
+          m.y = clamp(w.y, m.halfLength, WORLD_SIZE - m.halfLength);
+          m.omega = 0;
+          const { col, row } = canvasToGrid(m.x, m.y);
+          const snapped = gridToCanvas(col, row);
+          m.x = snapped.x; m.y = snapped.y;
+        }
+      }
+    } else {
+      const startWorld = screenToWorld(dragStartMouse.x, dragStartMouse.y);
+      const currWorld  = screenToWorld(sx, sy);
+      const rawDx = currWorld.x - startWorld.x;
+      const rawDy = currWorld.y - startWorld.y;
+
+      const leader = dragStartPositions.find(p =>
+        (p.kind === 'wire' && p.index === draggedWireIndex) ||
+        (p.kind === 'magnet' && p.index === draggedMagnetIndex)
+      );
+      if (leader) {
+        const tentX = leader.x + rawDx;
+        const tentY = leader.y + rawDy;
+        const { col, row } = canvasToGrid(tentX, tentY);
+        const snapped = gridToCanvas(col, row);
+        const actualDx = snapped.x - leader.x;
+        const actualDy = snapped.y - leader.y;
+        for (const p of dragStartPositions) {
+          if (p.kind === 'wire') {
+            const wire = wires[p.index];
+            if (!wire) continue;
+            wire.x = clamp(p.x + actualDx, -300, WORLD_SIZE + 300);
+            wire.y = clamp(p.y + actualDy, -300, WORLD_SIZE + 300);
+            wire.vx = 0; wire.vy = 0;
+            const g = canvasToGrid(wire.x, wire.y);
+            const s = gridToCanvas(g.col, g.row);
+            wire.x = s.x; wire.y = s.y;
+          } else {
+            const m = magnets[p.index];
+            if (!m) continue;
+            m.x = clamp(p.x + actualDx, m.halfLength, WORLD_SIZE - m.halfLength);
+            m.y = clamp(p.y + actualDy, m.halfLength, WORLD_SIZE - m.halfLength);
+            m.omega = 0;
+            const g = canvasToGrid(m.x, m.y);
+            const s = gridToCanvas(g.col, g.row);
+            m.x = s.x; m.y = s.y;
+          }
+        }
+      }
+    }
+    draw();
+    const items = wireListEl.querySelectorAll('.wire-item');
+    items.forEach((item) => {
+      const kind = item.dataset.kind;
+      const i = +item.dataset.index;
+      const c = item.querySelector('.coords');
+      if (!c) return;
+      if (kind === 'wire' && wires[i]) {
+        c.textContent = `x: ${Math.round(wires[i].x)} , y: ${Math.round(wires[i].y)}`;
+      } else if (kind === 'magnet' && magnets[i]) {
+        const deg = Math.round(magnets[i].angle * 180 / Math.PI);
+        c.textContent = `x: ${Math.round(magnets[i].x)} , y: ${Math.round(magnets[i].y)} · ${deg}°`;
+      }
+    });
+    e.preventDefault();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isPanning) {
+      isPanning = false;
+      canvas.classList.remove('panning');
+    }
+    if (isDragging) {
+      isDragging = false;
+      draggedWireIndex = -1;
+      draggedMagnetIndex = -1;
+      dragStartPositions = [];
+      canvas.classList.remove('dragging');
+      renderWireList(); draw();
+      if (streamLive && streamPopout.classList.contains('visible')) {
+        renderStreamPlot(false);
+      }
+    }
+  });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const { x: sx, y: sy } = getCanvasCoords(e);
+    const beforeWorld = screenToWorld(sx, sy);
+    const factor = Math.exp(-e.deltaY * 0.0015);
+    zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    viewCx = beforeWorld.x - (sx - CANVAS_SIZE / 2) / zoom;
+    viewCy = beforeWorld.y - (sy - CANVAS_SIZE / 2) / zoom;
+    const lim = 3 * WORLD_SIZE;
+    viewCx = clamp(viewCx, -lim, WORLD_SIZE + lim);
+    viewCy = clamp(viewCy, -lim, WORLD_SIZE + lim);
+    zoomSlider.value = zoom;
+    draw();
+  }, { passive: false });
+
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (traceArmed) return;
+    const { x: sx, y: sy } = getCanvasCoords(e);
+    const wIdx = findWireAtScreen(sx, sy);
+    const mIdx = wIdx === -1 ? findMagnetAtScreen(sx, sy) : -1;
+    if (wIdx !== -1 || mIdx !== -1) return;
+    const wp = screenToWorld(sx, sy);
+    addWireAt(wp.x, wp.y, -1);
+  });
+
+  // ---------- KEYBOARD ----------
+  window.addEventListener('keydown', e => {
+    const el = e.target;
+    const tag = (el.tagName || '').toLowerCase();
+    const inputType = (el.type || '').toLowerCase();
+    const isTextEntry =
+      tag === 'textarea' ||
+      (tag === 'input' && ['text','search','number','email','tel','url','password','date','time','datetime-local','month','week'].includes(inputType));
+
+    if (isTextEntry) {
+      if (e.key === 'Escape') el.blur();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (streamPopout.classList.contains('visible')) closePopout();
+      else if (traceArmed) setTraceArmed(false);
+      else {
+        selectedIndices.clear(); selectedMagnetIndices.clear();
+        activeWireIndex = -1; activeMagnetIndex = -1;
+        renderWireList(); draw();
+      }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault(); deleteSelected();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault(); selectAll();
+    } else if (e.key === '0') {
+      zoom = 1;
+      viewCx = WORLD_SIZE / 2;
+      viewCy = WORLD_SIZE / 2;
+      zoomSlider.value = 1;
+      draw();
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      if (isPlaying) pausePlay();
+      else startPlay();
+    }
+  });
+
+  // ---------- BUTTONS ----------
+  addIntoBtn.addEventListener('click', () => {
+    const off = ((wires.length + magnets.length) % 5) * 40 - 80;
+    addWireAt(viewCx + off, viewCy + off, -1);
+  });
+  addOutBtn.addEventListener('click', () => {
+    const off = ((wires.length + magnets.length) % 5) * 40 - 80;
+    addWireAt(viewCx + off, viewCy - off, +1);
+  });
+  addMagnetBtn.addEventListener('click', () => {
+    const off = ((wires.length + magnets.length) % 5) * 40 - 80;
+    addMagnetAt(viewCx + off, viewCy + off, 0);
+  });
+
+  presetSolenoidBtn.addEventListener('click', presetSolenoid);
+  presetLoopBtn.addEventListener('click', presetLoop);
+  presetHelmholtzBtn.addEventListener('click', presetHelmholtz);
+  presetRectLoopBtn.addEventListener('click', presetRectLoop);
+  presetMagnetBtn.addEventListener('click', presetMagnetPair);
+
+  drawLinesBtn.addEventListener('click', () => {
+    if (isPlaying) return;
+    setTraceArmed(!traceArmed);
+  });
+  updateTracesBtn.addEventListener('click', updateAllTraces);
+  clearTracesBtn.addEventListener('click', () => {
+    traces = [];
+    nextTraceColor = 0;
+    draw();
+  });
+
+  legendInto.addEventListener('click', () => addWireAt(viewCx, viewCy, -1));
+  legendOut.addEventListener('click',  () => addWireAt(viewCx, viewCy, +1));
+  legendMagnet.addEventListener('click', () => addMagnetAt(viewCx, viewCy, 0));
+
+  playBtn.addEventListener('click', () => {
+    if (isPlaying) pausePlay();
+    else startPlay();
+  });
+  resetMotionBtn.addEventListener('click', resetMotion);
+
+  // ---------- DAMPING SLIDER ----------
+  dampingSlider.min = 0.05;
+  dampingSlider.max = 4;
+  dampingSlider.step = 0.05;
+  dampingSlider.value = DAMPING;
+  dampingValue.textContent = DAMPING.toFixed(2);
+  dampingSlider.addEventListener('input', e => {
+    DAMPING = parseFloat(e.target.value);
+    dampingValue.textContent = DAMPING.toFixed(2);
+  });
+  dampingSlider.addEventListener('change', e => e.target.blur());
+  dampingSlider.addEventListener('pointerup', e => e.target.blur());
+
+  // ---------- POP-OUT ----------
+  function openPopout() {
+    frozenLevelRange = null;
+    renderStreamPlot(false);
+    streamPopout.classList.add('visible');
+    initPopoutPositionIfNeeded();
+  }
+  function closePopout() {
+    streamPopout.classList.remove('visible');
+    popoutPosInitialised = false;
+  }
+  streamPlotBtn.addEventListener('click', openPopout);
+  popoutClose.addEventListener('click', closePopout);
+
+  // ---------- STREAM PLOT SLIDERS & TOGGLES ----------
+  streamLevelsSlider.min = STREAM_LEVELS_MIN;
+  streamLevelsSlider.max = STREAM_LEVELS_MAX;
+  streamLevelsSlider.value = STREAM_LEVELS_DEFAULT;
+  streamLevelsValue.textContent = STREAM_LEVELS_DEFAULT;
+
+  streamLevelsSlider.addEventListener('input', e => {
+    streamLevels = parseInt(e.target.value, 10);
+    streamLevelsValue.textContent = streamLevels;
+    if (streamPopout.classList.contains('visible')) {
+      frozenLevelRange = null;
+      renderStreamPlot(isPlaying && streamLive);
+    }
+  });
+  streamLevelsSlider.addEventListener('change', e => e.target.blur());
+  streamLevelsSlider.addEventListener('pointerup', e => e.target.blur());
+
+  magnetTurnsSlider.min = MAGNET_LOOP_RESOLUTION_MIN;
+  magnetTurnsSlider.max = MAGNET_LOOP_RESOLUTION_MAX;
+  magnetTurnsSlider.value = MAGNET_LOOP_RESOLUTION_DEFAULT;
+  magnetTurnsValue.textContent = MAGNET_LOOP_RESOLUTION_DEFAULT;
+
+  magnetTurnsSlider.addEventListener('input', e => {
+    magnetLoopResolution = parseInt(e.target.value, 10);
+    magnetTurnsValue.textContent = magnetLoopResolution;
+    if (streamPopout.classList.contains('visible')) {
+      frozenLevelRange = null;
+      renderStreamPlot(isPlaying && streamLive);
+    }
+  });
+  magnetTurnsSlider.addEventListener('change', e => e.target.blur());
+  magnetTurnsSlider.addEventListener('pointerup', e => e.target.blur());
+
+  streamArrowsToggle.addEventListener('change', e => {
+    streamArrows = e.target.checked;
+    if (streamPopout.classList.contains('visible')) {
+      renderStreamPlot(isPlaying && streamLive);
+    }
+  });
+
+  streamLiveToggle.addEventListener('change', e => {
+    streamLive = e.target.checked;
+    liveIndicator.textContent = streamLive ? 'live' : 'snapshot';
+    liveIndicator.classList.toggle('live', streamLive);
+    frozenLevelRange = null;
+    if (streamPopout.classList.contains('visible')) {
+      renderStreamPlot(isPlaying && streamLive);
+    }
+  });
+
+  zoomSlider.addEventListener('input', e => {
+    zoom = clamp(parseFloat(e.target.value), ZOOM_MIN, ZOOM_MAX);
+    draw();
+  });
+
+  zoomResetBtn.addEventListener('click', () => {
+    zoom = 1;
+    viewCx = WORLD_SIZE / 2;
+    viewCy = WORLD_SIZE / 2;
+    zoomSlider.value = 1;
+    draw();
+  });
+
+  vectorsToggle.addEventListener('change', e => {
+    showVectors = e.target.checked;
+    draw();
+  });
+  tracesToggle.addEventListener('change', e => {
+    showTraces = e.target.checked;
+    draw();
+  });
+  forcesToggle.addEventListener('change', e => {
+    showForces = e.target.checked;
+    draw();
+  });
+
+  // ---------- INIT ----------
+  renderWireList();
+  draw();
+})();
+</script>
+</body>
+</html>
