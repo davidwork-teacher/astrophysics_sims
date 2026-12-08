@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rocket Beam Simulator</title>
+<!-- The home page is built from these tags. Fill them in, then save the file in the sims/ folder. -->
+<meta name="description" content="Alter a pair of forces on a beam to produce linear and rotational motion.">
+<meta name="sim:topic" content="Unit 3 Forces">
+<meta name="sim:tags" content="couples, torque, moments, acceleration, forces">
+<meta name="sim:icon" content="🔧">
+<meta name="sim:order" content="110">
+<meta name="sim:level" content="A level">
+<style>
+body{margin:0;font-family:'Segoe UI',Tahoma,sans-serif;background:#f0f0f0;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#stage{flex:1;position:relative;background:#0b0f19;overflow:hidden;min-height:0}
+canvas{display:block;width:100%;height:100%}
+#top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5;max-width:calc(100% - 200px)}
+#hud{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;background:rgba(255,255,255,.93);padding:6px 14px;border-radius:8px}
+.hi{text-align:center;min-width:58px}.hl{font-size:10px;color:#666;text-transform:uppercase;font-weight:bold}.hv{font-size:14px;color:#222;font-weight:bold;font-family:monospace}
+.bd{font-size:13px;font-weight:bold;padding:5px 12px;border-radius:6px;color:#fff}.ok{background:#15803d}.on{background:#c2410c}
+#glob{position:absolute;top:10px;right:10px;width:190px;background:rgba(255,255,255,.93);padding:10px;border-radius:8px;font-size:11px;display:flex;flex-direction:column;gap:6px;z-index:5}
+#glob label{display:flex;align-items:center;gap:5px}
+.row{display:flex;align-items:center;gap:6px;font-size:12px;color:#555}.row label{flex:0 0 125px}.row input{flex:1;accent-color:#3b82f6}.row span{flex:0 0 52px;text-align:right;font-family:monospace;font-weight:bold;color:#222}
+#glob .row label{flex:0 0 56px}#glob .row span{flex:0 0 34px;font-size:10px}
+button,select{padding:6px 10px;border:none;border-radius:4px;cursor:pointer;font-weight:bold;background:#e2e8f0;color:#334155}
+button:hover{background:#cbd5e1}.pri{background:#3b82f6;color:#fff}.fire{background:#dc2626;color:#fff;font-size:14px;padding:9px}
+#controls{background:#fff;padding:10px 18px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;box-shadow:0 -2px 10px rgba(0,0,0,.1)}
+.col{display:flex;flex-direction:column;gap:6px}.ttl{font-weight:bold;font-size:15px}
+#pre{display:flex;flex-wrap:wrap;gap:5px}#pre button{font-size:11px;padding:5px 7px}
+#rd{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.93);border-radius:8px;font-size:12px;z-index:5}#rd-h{padding:6px 12px;font-weight:bold;cursor:pointer;user-select:none}#rd table{border-collapse:collapse;margin:0 8px 8px}#rd td,#rd th{padding:3px 8px;text-align:left;vertical-align:top}#rd th{font-size:11px;color:#555}body:not(.rev) .bd{display:none}#fire{touch-action:none;user-select:none}
+#game{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(255,255,255,.93);padding:6px 12px;border-radius:8px;font-size:13px;z-index:6;white-space:nowrap}body.game #game{display:flex}#gmsg{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-weight:bold;color:#fff;text-shadow:0 2px 8px #000;z-index:6;text-align:center;pointer-events:none}#gmsg small{font-size:15px}
+</style></head><body>
+<div id="stage"><canvas id="cv"></canvas>
+ <div id="rd"><div id="rd-h">▸ Readouts</div><table id="rd-b" style="display:none"><tr><th>Rotational</th><th>Linear</th></tr><tr><td><div class="hl">Torque</div><div class="hv" id="r-t"></div></td><td><div class="hl">Force</div><div class="hv" id="r-f"></div></td></tr><tr><td><div class="hl">Angular acceleration</div><div class="hv" id="r-al"></div></td><td><div class="hl">Acceleration</div><div class="hv" id="r-a"></div></td></tr><tr><td><div class="hl">Angular velocity</div><div class="hv" id="r-w"></div></td><td><div class="hl">Velocity</div><div class="hv" id="r-v"></div></td></tr></table></div>
+ <div id="top"><div class="bd ok" id="b-t"></div><div class="bd ok" id="b-r"></div></div>
+ <div id="glob">
+  <button class="fire" id="fire">🔥 Hold to fire both</button>
+    <div style="display:flex;gap:6px"><button id="pause" style="flex:1">Pause</button><button id="reset" class="pri" style="flex:1">Reset</button></div>
+  <label><input type="checkbox" id="follow" checked> Camera follows</label>
+  <label><input type="checkbox" id="trailc" checked> CoM trail</label>
+  <label><input type="checkbox" id="rev"> Reveal force &amp; torque info (arrows, messages)</label>
+  <div class="row"><label>Zoom</label><input type="range" id="zoom" min="0.3" max="3" step="0.05" value="1" data-u="×"><span id="zoom-v"></span></div>
+  <div class="row"><label>Sim speed</label><input type="range" id="speed" min="0.05" max="2" step="0.05" value="1" data-u="×"><span id="speed-v"></span></div>
+ </div>
+<div id="game"><b>🎮 GAME</b><span id="g-n"></span><span id="g-t"></span><span id="g-c"></span><button id="g1">1</button><button id="g2">2</button><button id="g3">3</button><button id="gr" class="pri">↺ Restart</button><button id="gx">Exit (G)</button></div><div id="gmsg"></div>
+</div>
+<div id="controls"><div class="col" id="t1"></div><div class="col" id="t2"></div>
+ <div class="col"><div class="ttl">🔵 Beam &amp; presets</div><div id="bm"></div><div id="pre"></div>
+ <div style="font-size:11px;color:#666">Beam is 10 m long. Angle 0° points toward the red end. Hold Q/A (thruster 1) or E/D (thruster 2) to fire forward/back, or hold Fire for both forward.</div></div></div>
+<script>
+const $=id=>document.getElementById(id),L=10,W=.8,A0=-40*Math.PI/180,COL=['#4CAF50','#FFC107'];
+let G={on:false,tr:0,state:'run',t:0,cp:0,started:false},best=[],cam={x:0,y:0},S,trail,paused=false,acc=0,last=0,LW=1;
+const mass=()=>+$('mass').value,inertia=()=>mass()*(L*L+W*W)/12,rsens=()=>+$('rsens').value,wcap=()=>$('wlim').checked?+$('wmax').value:Infinity;
+const TR=[{name:'Track 1 – Oval',hw:4,pts:[[-18,-8],[0,-11],[18,-8],[22,0],[18,8],[0,11],[-18,8],[-22,0]]},
+ {name:'Track 2 – Twisty',hw:3.2,pts:[[-22,-10],[-4,-12],[8,-6],[22,-10],[24,4],[10,2],[-2,10],[-14,4],[-24,6]]},
+ {name:'Track 3 – Hairpins',hw:2.6,pts:[[-22,-12],[22,-12],[22,-4],[-14,-4],[-14,4],[22,4],[22,12],[-22,12]]}].map(t=>({...t,pts:t.pts.map(([x,y])=>({x,y}))}));
+const cps=()=>{const p=TR[G.tr].pts;return p.slice(1).concat([p[0]])};
+function dseg(px,py,a,b){const vx=b.x-a.x,vy=b.y-a.y,t=Math.max(0,Math.min(1,((px-a.x)*vx+(py-a.y)*vy)/(vx*vx+vy*vy)));return Math.hypot(px-a.x-t*vx,py-a.y-t*vy)}
+function offDist(){const p=TR[G.tr].pts;let d=1e9;for(let i=0;i<p.length;i++)d=Math.min(d,dseg(S.x,S.y,p[i],p[(i+1)%p.length]));return d}
+function gameStep(dt){if(G.started)G.t+=dt;const T=TR[G.tr];if(offDist()>T.hw){G.state='fail';return}
+ const c=cps()[G.cp];if(Math.hypot(S.x-c.x,S.y-c.y)<T.hw){G.cp++;if(G.cp>=cps().length){G.state='win';if(!best[G.tr]||G.t<best[G.tr])best[G.tr]=G.t}}}
+function gameUI(){if(!G.on)return;$('g-n').textContent=TR[G.tr].name;$('g-t').textContent='⏱ '+G.t.toFixed(1)+' s'+(best[G.tr]?' (best '+best[G.tr].toFixed(1)+')':'');$('g-c').textContent='Checkpoint '+G.cp+'/'+cps().length;
+ $('gmsg').innerHTML=G.state==='fail'?'💥 Off the track!<br><small>Press R or Restart</small>':G.state==='win'?'🏁 Finished in '+G.t.toFixed(1)+' s!<br><small>R to go again · 1/2/3 for another track</small>':G.started?'':'Keep the red centre-of-mass dot on the road<br><small>Fire a thruster to start the clock</small>'}
+function drawTrack(ctx){const T=TR[G.tr],p=T.pts;ctx.lineJoin=ctx.lineCap='round';ctx.setLineDash([]);
+ const path=()=>{ctx.beginPath();p.forEach((a,i)=>i?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y));ctx.closePath()};
+ path();ctx.lineWidth=2*T.hw+.5;ctx.strokeStyle=G.state==='fail'?'#ef4444':'#64748b';ctx.stroke();
+ path();ctx.lineWidth=2*T.hw;ctx.strokeStyle='#1e293b';ctx.stroke();
+ path();ctx.lineWidth=2*LW;ctx.strokeStyle='rgba(255,255,255,.25)';ctx.setLineDash([.8,.8]);ctx.stroke();ctx.setLineDash([]);
+ cps().forEach((a,i)=>{ctx.beginPath();ctx.arc(a.x,a.y,T.hw*.9,0,7);ctx.lineWidth=2*LW;ctx.strokeStyle=i<G.cp?'rgba(34,197,94,.45)':i===G.cp?'#fbbf24':'rgba(251,191,36,.3)';ctx.stroke()});
+ ctx.fillStyle='#fff';ctx.font=(14*LW)+'px sans-serif';ctx.textAlign='center';ctx.fillText('START / FINISH',p[0].x,p[0].y+T.hw+1.6)}
+function toggleGame(){G.on=!G.on;document.body.classList.toggle('game',G.on);if(!G.on)$('gmsg').innerHTML='';reset()}
+function reset(){S={x:0,y:0,vx:0,vy:0,th:A0,w:0};if(G.on){const q=TR[G.tr].pts[0];S.x=q.x;S.y=q.y;S.th=0}cam.x=S.x;cam.y=S.y;trail=[];G.state='run';G.t=0;G.cp=0;G.started=false}
+// ---- UI build
+function sl(id,lab,u,mn,mx,st,v){return `<div class="row"><label>${lab}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}" value="${v}" data-u="${u}"><span id="${id}-v"></span></div>`}
+[[1,'🟩 Thruster 1 – hold Q fwd / A back',20,90,-4],[2,'🟨 Thruster 2 – hold E fwd / D back',20,-90,4]].forEach(([k,t,m,a,p])=>{
+ $('t'+k).innerHTML=`<div class="ttl">${t}</div>`+sl(`f${k}-mag`,'Force',' N',0,100,5,m)+sl(`f${k}-ang`,'Angle (0° = red end)','°',-180,180,45,a)+sl(`f${k}-pos`,'Position from centre',' m',-4.5,4.5,.5,p)});
+$('bm').innerHTML=sl('mass','Mass',' kg',1,50,1,10)+sl('rsens','Rotation sensitivity','×',0.1,2,0.1,1)+sl('wmax','Max spin (ω)',' rad/s',0.5,10,0.5,3)+'<label style="font-size:12px;color:#555"><input type="checkbox" id="wlim" checked> Limit spin</label>';
+document.querySelectorAll('input[type=range]').forEach(el=>{const o=$(el.id+'-v'),f=()=>o.textContent=el.value+(el.dataset.u||'');el.addEventListener('input',f);f()});
+const IDS=['f1-mag','f1-ang','f1-pos','f2-mag','f2-ang','f2-pos'];
+[['Pure couple',[20,90,-4,20,-90,4]],['Pure translation',[20,90,-4,20,90,4]],['Force through centre',[30,90,0,0,90,0]],
+ ['Off-axis single force',[30,90,-4,0,90,0]],['Along the beam',[30,0,3,0,0,0]],['Mixed (unequal)',[40,90,-4,20,-90,4]]].forEach(([n,v])=>{
+ const b=document.createElement('button');b.textContent=n;b.onclick=()=>{IDS.forEach((id,i)=>{$(id).value=v[i];$(id).dispatchEvent(new Event('input'))});reset()};$('pre').appendChild(b)});
+// ---- Physics (SI units; y is down on screen, so positive rotation/torque = clockwise)
+const keys=new Set();let fireHeld=false;
+const dirOf=k=>(keys.has(k===1?'q':'e')||fireHeld?1:0)-(keys.has(k===1?'a':'d')?1:0);
+function setup(){let Fx=0,Fy=0,tau=0;const items=[],c=Math.cos(S.th),s=Math.sin(S.th);
+ [1,2].forEach(k=>{const sg=dirOf(k),mag=sg?+$(`f${k}-mag`).value:0,a=+$(`f${k}-ang`).value*Math.PI/180,pos=+$(`f${k}-pos`).value;
+  const lx=Math.sin(a),ly=-Math.cos(a),f0x=lx*c-ly*s,f0y=lx*s+ly*c,dx=f0x*(sg||1),dy=f0y*(sg||1),rx=-pos*s,ry=pos*c,fx=dx*mag,fy=dy*mag;
+  Fx+=fx;Fy+=fy;tau+=rx*fy-ry*fx;items.push({mag,sg,fdx:f0x,fdy:f0y,dx,dy,rx,ry,col:COL[k-1]})});
+ return{Fx,Fy,tau,items}}
+function step(dt){if(G.on&&G.state!=='run')return;{const q=setup();if(G.on&&q.items.some(i=>i.mag>0))G.started=true;S.vx+=q.Fx/mass()*dt;S.vy+=q.Fy/mass()*dt;S.w+=q.tau/inertia()*rsens()*dt;
+  }
+ S.w=Math.max(-wcap(),Math.min(wcap(),S.w));S.x+=S.vx*dt;S.y+=S.vy*dt;S.th+=S.w*dt;if(G.on)gameStep(dt)}
+// ---- Drawing (world units are metres)
+function arrow(ctx,x1,y1,x2,y2,col,w){ctx.strokeStyle=ctx.fillStyle=col;ctx.lineWidth=w*LW;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ const a=Math.atan2(y2-y1,x2-x1),h=12*LW;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-h*Math.cos(a-.45),y2-h*Math.sin(a-.45));ctx.lineTo(x2-h*Math.cos(a+.45),y2-h*Math.sin(a+.45));ctx.fill()}
+function rocket(ctx,p,it){ctx.save();ctx.translate(S.x+it.rx,S.y+it.ry);ctx.rotate(Math.atan2(it.fdy,it.fdx));
+ ctx.fillStyle='#555c6b';ctx.strokeStyle=it.col;ctx.lineWidth=3*LW;ctx.fillRect(-.9,-.25,1.2,.5);ctx.strokeRect(-.9,-.25,1.2,.5);
+ ctx.fillStyle=it.col;ctx.beginPath();ctx.moveTo(.3,-.25);ctx.lineTo(.75,0);ctx.lineTo(.3,.25);ctx.fill();
+ if(it.mag>0){const len=(.6+it.mag*.025)*(.7+Math.random()*.3),b=it.sg>0?-.9:.75,t=b+(it.sg>0?-len:len);ctx.globalAlpha=.85;ctx.beginPath();ctx.moveTo(b,-.18);ctx.lineTo(t,0);ctx.lineTo(b,.18);ctx.fill();ctx.globalAlpha=1}
+ ctx.restore()}
+function draw(q){const cv=$('cv'),ctx=cv.getContext('2d'),dpr=devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#0b0f19';ctx.fillRect(0,0,cw,ch);
+ if(G.on){cam.x+=(S.x-cam.x)*.08;cam.y+=(S.y-cam.y)*.08}const zm=+$('zoom').value,sc=G.on?Math.min(cw/42,ch/28)*zm:.7*Math.min(cw,ch)/L*zm,fx=G.on?cam.x:$('follow').checked?S.x:0,fy=G.on?cam.y:$('follow').checked?S.y:0;LW=1/sc;const REV=$('rev').checked;
+ ctx.save();ctx.translate(cw/2,ch/2);ctx.scale(sc,sc);ctx.translate(-fx,-fy);
+ let g=1;while(g*sc<22)g*=5;const hx=cw/2/sc,hy=ch/2/sc;ctx.lineWidth=LW;
+ for(let x=Math.floor((fx-hx)/g)*g;x<=fx+hx;x+=g){ctx.strokeStyle=Math.round(x/g)%5?'#151b2a':'#26304a';ctx.beginPath();ctx.moveTo(x,fy-hy);ctx.lineTo(x,fy+hy);ctx.stroke()}
+ for(let y=Math.floor((fy-hy)/g)*g;y<=fy+hy;y+=g){ctx.strokeStyle=Math.round(y/g)%5?'#151b2a':'#26304a';ctx.beginPath();ctx.moveTo(fx-hx,y);ctx.lineTo(fx+hx,y);ctx.stroke()}
+ ctx.strokeStyle='#64748b';ctx.beginPath();ctx.moveTo(-.5,0);ctx.lineTo(.5,0);ctx.moveTo(0,-.5);ctx.lineTo(0,.5);ctx.stroke();
+ if(G.on)drawTrack(ctx);if($('trailc').checked&&trail.length>1){ctx.strokeStyle='rgba(255,107,107,.7)';ctx.lineWidth=2*LW;ctx.beginPath();trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
+ // beam
+ ctx.save();ctx.translate(S.x,S.y);ctx.rotate(S.th);ctx.fillStyle='#2a2e38';ctx.fillRect(-W/2,-L/2,W,L);ctx.fillStyle='#ef4444';ctx.fillRect(-W/2,-L/2,W,L*.1);
+ ctx.strokeStyle='#fff';ctx.lineWidth=2*LW;ctx.strokeRect(-W/2,-L/2,W,L);ctx.strokeStyle='#64748b';ctx.lineWidth=LW;ctx.beginPath();ctx.moveTo(0,-L/2);ctx.lineTo(0,L/2);
+ for(let p=-4;p<=4;p++){ctx.moveTo(-.15,p);ctx.lineTo(.15,p)}ctx.stroke();ctx.restore();
+ // lines of action, moment arms, rockets, force arrows
+ q.items.forEach(it=>{const px=S.x+it.rx,py=S.y+it.ry;
+  if(REV&&it.mag>0){ctx.globalAlpha=.4;ctx.strokeStyle=it.col;ctx.lineWidth=LW;ctx.setLineDash([.4*1,.4]);ctx.beginPath();ctx.moveTo(px-it.dx*40,py-it.dy*40);ctx.lineTo(px+it.dx*40,py+it.dy*40);ctx.stroke();
+   const t=(S.x-px)*it.dx+(S.y-py)*it.dy,ex=px+it.dx*t,ey=py+it.dy*t;ctx.strokeStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(S.x,S.y);ctx.lineTo(ex,ey);ctx.stroke();ctx.globalAlpha=1;ctx.setLineDash([])}
+  rocket(ctx,0,it);if(REV&&it.mag>0)arrow(ctx,px+it.dx*.9,py+it.dy*.9,px+it.dx*(.9+it.mag*.06),py+it.dy*(.9+it.mag*.06),it.col,3)});
+ // CoM, net force, torque arc
+ const F=Math.hypot(q.Fx,q.Fy);if(REV&&F>=.5)arrow(ctx,S.x,S.y,S.x+q.Fx*.06,S.y+q.Fy*.06,'#ff6b6b',4);
+ if(REV&&Math.abs(q.tau)>=.5){const sg=Math.sign(q.tau),a0=-Math.PI/2,a1=a0+sg*(.5+Math.min(Math.abs(q.tau)/150,1)*4.2),r=1.8;
+  ctx.strokeStyle=ctx.fillStyle='#fb923c';ctx.lineWidth=4*LW;ctx.beginPath();ctx.arc(S.x,S.y,r,a0,a1,sg<0);ctx.stroke();
+  const ex=S.x+r*Math.cos(a1),ey=S.y+r*Math.sin(a1),tx=-Math.sin(a1)*sg,ty=Math.cos(a1)*sg,nx=Math.cos(a1),ny=Math.sin(a1);
+  ctx.beginPath();ctx.moveTo(ex+tx*.45,ey+ty*.45);ctx.lineTo(ex+nx*.25,ey+ny*.25);ctx.lineTo(ex-nx*.25,ey-ny*.25);ctx.fill()}
+ ctx.beginPath();ctx.arc(S.x,S.y,8*LW,0,7);ctx.strokeStyle='#ff4d4d';ctx.lineWidth=2*LW;ctx.stroke();ctx.fillStyle='#0b0f19';ctx.fill();
+ ctx.restore()}
+function hud(q){const F=Math.hypot(q.Fx,q.Fy),m=mass(),I=inertia(),al=q.tau/I*rsens(),set=(i,t)=>$(i).textContent=t,dr=v=>Math.abs(v)<.005?'':v>0?' CW':' CCW';
+ set('r-t',Math.abs(q.tau).toFixed(0)+' N·m'+(Math.abs(q.tau)<.5?'':dr(q.tau)));set('r-f',F.toFixed(0)+' N');
+ set('r-al',Math.abs(al).toFixed(2)+' rad/s²'+dr(al));set('r-a',(F/m).toFixed(2)+' m/s²');
+ set('r-w',Math.abs(S.w).toFixed(2)+' rad/s'+dr(S.w)+(Math.abs(S.w)>=wcap()-1e-6?' MAX':''));set('r-v',Math.hypot(S.vx,S.vy).toFixed(2)+' m/s');
+ const bt=$('b-t'),br=$('b-r');
+ if(F<.5){bt.textContent='Net force ≈ 0 → no linear acceleration (velocity stays constant)';bt.className='bd ok'}
+ else{bt.textContent='Unbalanced force '+F.toFixed(0)+' N → linear acceleration '+(F/m).toFixed(2)+' m/s²';bt.className='bd on'}
+ if(Math.abs(q.tau)<.5){br.textContent='Net torque ≈ 0 → no angular acceleration (spin stays constant)';br.className='bd ok'}
+ else{br.textContent='Net torque '+Math.abs(q.tau).toFixed(0)+' N·m '+(q.tau>0?'clockwise':'anticlockwise')+' → angular acceleration '+Math.abs(al).toFixed(2)+' rad/s²';br.className='bd on'}}
+function frame(t){const dt=Math.min((t-last)/1000||0,.05);last=t;
+ if(!paused){acc+=dt*$('speed').value;while(acc>=1/120){step(1/120);acc-=1/120}trail.push({x:S.x,y:S.y});if(trail.length>900)trail.shift()}
+ const q=setup();hud(q);draw(q);gameUI();requestAnimationFrame(frame)}
+const fb=$('fire');fb.onpointerdown=e=>{fireHeld=true;fb.setPointerCapture(e.pointerId);e.preventDefault()};
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>fb.addEventListener(n,()=>fireHeld=false));fb.oncontextmenu=e=>e.preventDefault();
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.ctrlKey||e.metaKey||e.altKey)return;if(k.length===1&&'qaed'.includes(k))keys.add(k);if(e.repeat)return;
+ if(k==='g')toggleGame();else if(G.on){if(k==='r')reset();else if(k.length===1&&'123'.includes(k)){G.tr=+k-1;reset()}}});
+[1,2,3].forEach(n=>$('g'+n).onclick=()=>{G.tr=n-1;reset()});$('gr').onclick=reset;$('gx').onclick=toggleGame;
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();fireHeld=false});
+$('rev').onchange=()=>document.body.classList.toggle('rev',$('rev').checked);
+$('rd-h').onclick=()=>{const b=$('rd-b'),o=b.style.display==='none';b.style.display=o?'':'none';$('rd-h').textContent=(o?'▾':'▸')+' Readouts'};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';$('pause').classList.toggle('pri',paused)};
+$('reset').onclick=reset;
+reset();requestAnimationFrame(frame);
+</script></body></html>
