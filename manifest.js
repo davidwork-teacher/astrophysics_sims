@@ -116,7 +116,7 @@ window.SIMS = [
     "slug": "magnetic-field-playground",
     "title": "Magnetic Field from Wires and Magnets",
     "description": "Add wires and magnets and plot the combined field. Unlock some wires so they can move or magnets can spin.",
-    "topic": "Magnetism",
+    "topic": "Unit 6 Magnetism",
     "tags": [
       "magnetic fields",
       "forces",
