@@ -41,7 +41,7 @@ window.SIMS = [
     "slug": "hr-diagram-explorer",
     "title": "Hertzsprung–Russell diagram explorer",
     "description": "Place stars on a Hertzsprung–Russell diagram, see lines of constant radius, and work out radius, peak wavelength and spectral class. Includes calculation challenges.",
-    "topic": "Types of star",
+    "topic": "Unit 5 Astrophysics",
     "tags": [
       "HR diagram",
       "spectral class",
