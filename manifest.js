@@ -23,7 +23,7 @@ window.SIMS = [
     "slug": "inverse-square-spheres",
     "title": "Why light follows an inverse square law",
     "description": "See why light follows an inverse square law: the same power spreads over spheres of growing area. Wireframe spheres, a zoom control and graphs of intensity against distance and against 1/r².",
-    "topic": "Light from stars",
+    "topic": "Unit 5 Astrophysics",
     "tags": [
       "Inverse square law",
       "intensity",
