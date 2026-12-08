@@ -181,5 +181,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/stellar_evolution_clicker_v15.html",
     "thumb": null
+  },
+  {
+    "slug": "nuclear materials simulation game",
+    "title": "Neutron Moderation — Record Anytime",
+    "description": "Investigate which materials make good moderators and which make good control rods.",
+    "topic": "Unit 6 Nuclear Physics",
+    "tags": [
+      "moderator",
+      "control rod",
+      "neutron"
+    ],
+    "icon": "☢️",
+    "order": 130,
+    "level": "A level",
+    "added": "",
+    "href": "sims/nuclear%20materials%20simulation%20game.html",
+    "thumb": null
   }
 ];
