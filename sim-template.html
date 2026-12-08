@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name of the simulation</title>
+<!-- The home page is built from these tags. Fill them in, then save the file in the sims/ folder. -->
+<meta name="description" content="One or two sentences saying what students can do with it.">
+<meta name="sim:topic" content="Topic name (simulations with the same topic are grouped by the filter buttons)">
+<meta name="sim:tags" content="keyword one, keyword two, keyword three">
+<meta name="sim:icon" content="🔭">
+<meta name="sim:order" content="100">
+<meta name="sim:level" content="A level">
+<!-- Optional: <meta name="sim:added" content="2026-12-08"> shows a "New" badge for 45 days -->
+<style>
+:root{--bg:#eef2f6;--panel:#ffffff;--ink:#14202e;--muted:#566779;--accent:#1f5fbf;--line:#c9d3de;--soft:#e3eaf2;color-scheme:light;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+.back{margin:0 0 10px;font-size:.9rem}.back a{color:var(--accent)}
+h1{font-size:1.6rem;margin:0 0 6px}
+.lede{margin:0 0 18px;color:var(--muted);max-width:72ch}
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.app{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.ctl .top{display:flex;justify-content:space-between}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+canvas{display:block}
+</style>
+</head>
+<body>
+<div class="page">
+<p class="back"><a href="../index.html">← All simulations</a></p>
+<h1>Name of the simulation</h1>
+<p class="lede">A sentence about what the simulation shows.</p>
+<div class="app">
+  <aside class="panel"><div class="ctl"><div class="top"><label for="f">Frequency</label><output id="of"></output></div>
+    <input id="f" type="range" min="1" max="10" step="0.1" value="3"></div></aside>
+  <main class="panel"><canvas id="c" aria-label="Example wave"></canvas></main>
+</div>
+</div>
+<script>
+// Delete this example and build the real thing. It redraws a canvas whenever a slider moves.
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function draw(){
+  const cv=$('c'),dpr=window.devicePixelRatio||1,w=cv.parentElement.clientWidth-28,h=240;
+  cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  const f=+$('f').value;$('of').textContent=f.toFixed(1)+' Hz';
+  g.strokeStyle=css('--accent');g.lineWidth=2.5;g.beginPath();
+  for(let x=0;x<=w;x++){const y=h/2-Math.sin(x/w*f*2*Math.PI)*h*0.38;x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.stroke();
+}
+$('f').addEventListener('input',draw);window.addEventListener('resize',draw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);draw();
+</script>
+</body>
+</html>

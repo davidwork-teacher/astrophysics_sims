@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Physics simulations</title>
+<meta name="description" content="Interactive simulations for A level physics.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%AD%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--panel:#ffffff;--ink:#14202e;--muted:#566779;--accent:#1f5fbf;--on-accent:#ffffff;--line:#c9d3de;--soft:#e3eaf2;--tile-s:55%;--tile-l:90%;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--on-accent:#0f1620;--line:#2a3a4e;--soft:#1e2c3f;--tile-s:35%;--tile-l:24%;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--on-accent:#0f1620;--line:#2a3a4e;--soft:#1e2c3f;--tile-s:35%;--tile-l:24%;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.page{max-width:1100px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+.lede{margin:0 0 22px;color:var(--muted);max-width:68ch}
+.tools{display:grid;gap:12px;margin:0 0 14px}
+input[type=search]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 12px;width:100%;max-width:420px}
+input[type=search]:focus-visible,button:focus-visible,a.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:inherit;font-size:.92rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;cursor:pointer}
+.chips button:hover{border-color:var(--accent)}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+#count{font-size:.9rem;color:var(--muted);margin:0 0 14px}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+a.card{display:flex;flex-direction:column;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:inherit;text-decoration:none;overflow:hidden}
+a.card:hover{border-color:var(--accent)}
+.thumb{position:relative;height:120px;display:grid;place-items:center;background:hsl(var(--h) var(--tile-s) var(--tile-l));font-size:3rem;line-height:1}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.new{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--on-accent);font-size:.78rem;font-weight:700;border-radius:4px;padding:1px 8px}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.topic{margin:0;font-size:.82rem;color:var(--muted)}
+h2{font-size:1.1rem;line-height:1.3;margin:0}
+.desc{margin:0;font-size:.95rem;color:var(--ink)}
+.tags{list-style:none;margin:auto 0 0;padding:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.tags li{font-size:.78rem;color:var(--muted);background:var(--soft);border-radius:4px;padding:1px 7px}
+.empty{color:var(--muted);padding:24px 0}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Physics simulations</h1>
+<p class="lede">Interactive simulations for A level physics. Choose a topic, or search, then open a simulation. Each one works in any modern browser and needs no sign-in.</p>
+
+<div class="tools">
+  <input type="search" id="q" placeholder="Search simulations" aria-label="Search simulations" autocomplete="off">
+  <div class="chips" id="chips" role="group" aria-label="Filter by topic"></div>
+</div>
+<p id="count" aria-live="polite"></p>
+<ul class="grid" id="grid"></ul>
+<noscript><p class="empty">This page needs JavaScript to list the simulations.</p></noscript>
+</div>
+
+<script src="manifest.js"></script>
+<script>
+(function(){
+const sims=(window.SIMS||[]).slice();
+const grid=document.getElementById('grid'),chips=document.getElementById('chips'),count=document.getElementById('count'),q=document.getElementById('q');
+const topics=[...new Set(sims.map(s=>s.topic))];
+const state={q:'',topic:'All'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hue=t=>(topics.indexOf(t)*67+210)%360;
+const isNew=s=>{const t=Date.parse(s.added);return isFinite(t)&&Date.now()-t<=45*864e5&&Date.now()-t>=-864e5};
+
+function card(s){
+  const thumb=s.thumb?`<img src="${esc(s.thumb)}" alt="" loading="lazy">`:`<span aria-hidden="true">${esc(s.icon||'🔭')}</span>`;
+  const tags=(s.tags||[]).slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('');
+  return `<li><a class="card" href="${esc(s.href)}" style="--h:${hue(s.topic)}">
+    <div class="thumb">${thumb}${isNew(s)?'<span class="new">New</span>':''}</div>
+    <div class="body"><p class="topic">${esc(s.topic)}${s.level?' · '+esc(s.level):''}</p><h2>${esc(s.title)}</h2>
+    <p class="desc">${esc(s.description)}</p>${tags?`<ul class="tags" aria-label="Keywords">${tags}</ul>`:''}</div></a></li>`;
+}
+
+function render(){
+  const needle=state.q.trim().toLowerCase();
+  const list=sims.filter(s=>(state.topic==='All'||s.topic===state.topic)&&(!needle||[s.title,s.description,s.topic,(s.tags||[]).join(' ')].join(' ').toLowerCase().includes(needle)));
+  grid.innerHTML=list.map(card).join('');
+  if(!sims.length)count.textContent='';
+  else count.textContent=list.length===sims.length?sims.length+(sims.length===1?' simulation':' simulations'):list.length+' of '+sims.length+' simulations';
+  if(!sims.length)grid.innerHTML='<li class="empty">No simulations are listed yet. Add a file to the sims folder and rebuild the list (see the README).</li>';
+  else if(!list.length)grid.innerHTML='<li class="empty">Nothing matches. Try a different word, or choose All.</li>';
+}
+
+function buildChips(){
+  if(topics.length<2){chips.hidden=true;return}
+  chips.innerHTML=['All',...topics].map(t=>`<button type="button" aria-pressed="${t===state.topic}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+}
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.topic=b.dataset.t;buildChips();render()});
+q.addEventListener('input',()=>{state.q=q.value;render()});
+buildChips();render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hertzsprung–Russell diagram explorer</title>
+<meta name="description" content="Place stars on a Hertzsprung–Russell diagram, see lines of constant radius, and work out radius, peak wavelength and spectral class. Includes calculation challenges.">
+<meta name="sim:topic" content="Types of star">
+<meta name="sim:tags" content="HR diagram, spectral class, radius, Stefan’s law, Wien’s law">
+<meta name="sim:icon" content="🌟">
+<meta name="sim:order" content="30">
+<meta name="sim:level" content="A level">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--panel:#ffffff;--ink:#14202e;--muted:#566779;--accent:#1f5fbf;--line:#c9d3de;--soft:#e3eaf2;--warn:#b4421f;--ok:#1d7a3a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;--warn:#ff9b73;--ok:#6fd08c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;--warn:#ff9b73;--ok:#6fd08c;color-scheme:dark}
+.back{margin:0 0 10px;font-size:.9rem}.back a{color:var(--accent)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1rem;margin:0 0 8px}
+.lede{margin:0 0 18px;color:var(--muted);max-width:72ch}
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.app{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.out{display:grid;gap:16px;min-width:0}
+.ctl{margin:0 0 16px}
+.ctl .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ctl label{font-weight:700}
+.ctl output{font-variant-numeric:tabular-nums}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 2px}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.chk{display:flex;gap:8px;align-items:center;margin:8px 0}
+.stars{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+button{font:inherit;font-size:.9rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:8em}
+select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+canvas{display:block}
+#hr{touch-action:none;cursor:crosshair}
+.wrap{width:100%}
+.cap{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.reads{grid-template-columns:1fr 1fr}}
+.read .k{font-size:.9rem;color:var(--muted)}
+.read .v{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+.read .s{font-size:.9rem;color:var(--muted)}
+.prow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--warn);font-weight:700}
+</style>
+</head>
+<body>
+<div class="page">
+<p class="back"><a href="../index.html">← All simulations</a></p>
+<h1>Hertzsprung–Russell diagram explorer</h1>
+<p class="lede">Every star has a temperature and a luminosity, so every star is a point on this diagram. Drag the marker, or choose a real star, and see what its radius, peak wavelength and type must be.</p>
+
+<div class="app">
+<aside class="panel" aria-label="Controls">
+  <h2>Real stars</h2>
+  <div class="stars" id="stars"></div>
+  <div class="ctl"><div class="top"><label for="t">Surface temperature, T</label><output id="oT"></output></div>
+    <input id="t" type="range" min="3.398" max="4.602" step="0.002"></div>
+  <div class="ctl"><div class="top"><label for="l">Luminosity, L</label><output id="oL"></output></div>
+    <input id="l" type="range" min="-4" max="6" step="0.01"></div>
+  <div class="chk"><input type="checkbox" id="rad" checked><label for="rad">Lines of constant radius</label></div>
+  <div class="chk"><input type="checkbox" id="reg" checked><label for="reg">Shade the regions</label></div>
+  <div class="chk"><input type="checkbox" id="nm" checked><label for="nm">Name the stars</label></div>
+  <p class="note" style="margin-top:10px">Star values are approximate. The region of your star is a rough guide only.</p>
+</aside>
+
+<main class="out">
+  <section class="panel"><div class="wrap"><canvas id="hr" aria-label="Hertzsprung-Russell diagram: luminosity against temperature, with a draggable marker"></canvas></div>
+    <p class="cap">Click or drag on the diagram to place your star. Temperature runs from hot on the left to cool on the right. Both axes are logarithmic. Dashed lines join stars of equal radius, because L ∝ R²T⁴ gives a straight line on these axes.</p></section>
+
+  <section class="panel reads" aria-live="polite">
+    <div class="read"><div class="k">Star</div><div class="v" id="rN"></div><div class="s" id="rN2"></div></div>
+    <div class="read"><div class="k">Radius, R</div><div class="v" id="rR"></div><div class="s" id="rR2"></div></div>
+    <div class="read"><div class="k">Luminosity, L</div><div class="v" id="rL"></div><div class="s" id="rL2"></div></div>
+    <div class="read"><div class="k">Peak wavelength, λmax</div><div class="v" id="rW"></div><div class="s" id="rW2"></div></div>
+    <div class="read"><div class="k">Spectral class</div><div class="v" id="rC"></div><div class="s" id="rC2"></div></div>
+    <div class="read"><div class="k">Region</div><div class="v" id="rG"></div><div class="s" id="rG2"></div></div>
+  </section>
+
+  <section class="panel"><h2>Challenge</h2>
+    <div class="prow"><label for="ctype">Type</label><select id="ctype"><option value="any">Any</option><option value="A">Place a star</option><option value="B">Calculate the radius</option><option value="C">Calculate the peak wavelength</option></select></div>
+    <p id="chT" style="margin:0 0 6px">Press “New challenge” to start.</p>
+    <div class="prow"><span id="chIn" hidden><label for="ans" id="chLab">Answer </label><input id="ans" type="text" inputmode="decimal" autocomplete="off"></span>
+      <button id="chCheck">Check</button><button id="chNew">New challenge</button><button id="chEnd">End challenge</button></div>
+    <p id="chR" aria-live="polite" style="margin:6px 0 0"></p></section>
+</main>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sup=n=>String(n).replace(/-/g,'⁻').replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+function sci(x,sig=3){if(!isFinite(x)||x===0)return '0';let e=Math.floor(Math.log10(Math.abs(x)));if(e>=-2&&e<=4)return +x.toPrecision(sig)+'';let m=x/Math.pow(10,e);if(+m.toFixed(sig-1)>=10){m/=10;e++}return m.toFixed(sig-1)+' × 10'+sup(e)}
+const Ts=5772,Wb=2.897772e-3,LT0=3.398,LT1=4.602,LL0=-4,LL1=6,H=470;
+const STARS=[["Sun",5772,1],["Proxima Centauri",3042,0.0017],["Sirius A",9940,25.4],["Sirius B",25200,0.056],["Vega",9600,40],["Arcturus",4290,170],["Aldebaran",3900,400],["Rigel",12100,120000],["Betelgeuse",3600,87000],["Deneb",8525,196000]];
+const MS=[[4.545,5.0],[4.18,2.9],[3.954,1.3],[3.83,0.48],[3.763,0],[3.70,-0.4],[3.58,-1.15],[3.50,-2.3]];
+const CLASSES=[[30000,'O'],[10000,'B'],[7500,'A'],[6000,'F'],[5200,'G'],[3700,'K'],[0,'M']];
+let S={lt:Math.log10(Ts),ll:0,name:'Sun'},ch=null,G={};
+
+function tempRGB(T){T/=100;const r=T<=66?255:329.698727446*Math.pow(T-60,-0.1332047592),g=T<=66?99.4708025861*Math.log(T)-161.1195681661:288.1221695283*Math.pow(T-60,-0.0755148492),b=T>=66?255:T<=19?0:138.5177312231*Math.log(T-10)-305.0447927307;return [r,g,b].map(x=>Math.max(0,Math.min(255,Math.round(x))))}
+const clsOf=T=>CLASSES.find(c=>T>=c[0])[1];
+function msL(lt){let i=0;if(lt<MS[MS.length-1][0])i=MS.length-2;else if(lt<=MS[0][0]){while(lt<MS[i+1][0])i++}const a=MS[i],b=MS[i+1];return a[1]+(lt-a[0])*(b[1]-a[1])/(b[0]-a[0])}
+function region(lt,ll){const dl=ll-msL(lt);if(Math.abs(dl)<=0.7)return 'Main sequence';if(dl>0.7)return ll>=4?'Supergiant':'Giant';return(lt>3.85&&dl<-1.5)?'White dwarf':'Below the main sequence'}
+const radiusOf=(T,L)=>Math.sqrt(L)/Math.pow(T/Ts,2);
+
+function setup(id,h){const cv=$(id),dpr=window.devicePixelRatio||1,w=cv.parentElement.clientWidth;cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='13px "Atkinson Hyperlegible",system-ui,sans-serif';return{g,w,h}}
+
+const MSD=[[4.6,5.4]].concat(MS,[[3.46,-3.1]]),GIANT=[[3.8,0.9],[3.72,1.5],[3.66,2.1],[3.61,2.6]],SUPER=[[4.55,5.8],[4.3,5.65],[4.0,5.3],[3.75,5.1],[3.55,5.0]],WD=[[4.5,-1.7],[4.2,-2.4],[3.95,-3.2],[3.82,-3.7]];
+function draw(){const{g,w,h}=setup('hr',H),ink=css('--ink'),mu=css('--muted'),PB='#070b14',PT='#eef3f9',PM='#b4c2d4',PL='#2a3b52';
+const m={l:62,r:16,t:16,b:64},pw=w-m.l-m.r,ph=h-m.t-m.b;G={m,pw,ph};
+const X=lt=>m.l+(LT1-lt)/(LT1-LT0)*pw,Y=ll=>m.t+ph-(ll-LL0)/(LL1-LL0)*ph;
+const grad=g.createLinearGradient(m.l,0,m.l+pw,0);for(let k=0;k<=14;k++)grad.addColorStop(k/14,`rgb(${tempRGB(Math.pow(10,LT1-(LT1-LT0)*k/14))})`);
+g.fillStyle=PB;g.fillRect(m.l,m.t,pw,ph);
+g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
+if($('reg').checked){const sc=ph/470,path=a=>{const p=a.map(q=>[X(q[0]),Y(q[1])]);g.beginPath();g.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length-1;i++)g.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);g.lineTo(p[p.length-1][0],p[p.length-1][1])};
+ const glow=(a,wd)=>{g.strokeStyle=grad;g.lineCap='round';g.lineJoin='round';for(let i=0;i<12;i++){g.lineWidth=(wd*(1-i/12)+4)*sc;g.globalAlpha=.06;path(a);g.stroke()}g.globalAlpha=1};
+ glow(MSD,46);glow(GIANT,52);glow(SUPER,54);glow(WD,70);
+ g.fillStyle=PT;g.textAlign='center';g.globalAlpha=.9;g.fillText('Main sequence',X(4.1),Y(3.6));g.fillText('Giants',X(3.6),Y(3.3));g.fillText('Supergiants',X(3.95),Y(4.6));g.fillText('White dwarfs',X(4.3),Y(-3.4));g.globalAlpha=1}
+g.strokeStyle=PL;g.lineWidth=1;g.fillStyle=PM;g.textAlign='center';
+const bounds=[40000,30000,10000,7500,6000,5200,3700,2500];
+for(let i=0;i<7;i++){const a=Math.log10(bounds[i]),b=Math.log10(bounds[i+1]);g.fillText(CLASSES[i][1],X((a+b)/2),m.t+14);if(i>0){g.beginPath();g.moveTo(X(a),m.t);g.lineTo(X(a),m.t+ph);g.stroke()}}
+if($('rad').checked){g.setLineDash([6,5]);g.strokeStyle=PM;g.globalAlpha=.55;g.lineWidth=1;g.fillStyle=PM;g.textAlign='left';
+ [0.01,0.1,1,10,100,1000].forEach(R=>{const f=lt=>2*Math.log10(R)+4*(lt-Math.log10(Ts));g.beginPath();g.moveTo(X(LT1),Y(f(LT1)));g.lineTo(X(LT0),Y(f(LT0)));g.stroke();
+  const lo=Math.max(LT0,Math.log10(Ts)+(-3.7-2*Math.log10(R))/4)+0.03;if(lo<LT1-.1){g.globalAlpha=1;g.fillText(R+' R☉',X(lo)-4,Y(f(lo))-6);g.globalAlpha=.55}});
+ g.setLineDash([]);g.globalAlpha=1}
+g.restore();
+g.strokeStyle=mu;g.lineWidth=1;g.strokeRect(m.l,m.t,pw,ph);
+g.fillStyle=grad;g.fillRect(m.l,m.t+ph+4,pw,10);
+g.fillStyle=mu;g.textAlign='center';[30000,20000,10000,7000,5000,4000,3000].forEach(T=>{g.fillText(T.toLocaleString('en-GB'),X(Math.log10(T)),m.t+ph+31)});
+g.fillText('Surface temperature (K)',m.l+pw/2,h-8);
+g.textAlign='right';for(let e=LL0;e<=LL1;e+=2)g.fillText('10'+sup(e),m.l-6,Y(e)+4);
+g.save();g.translate(14,m.t+ph/2);g.rotate(-Math.PI/2);g.textAlign='center';g.fillText('Luminosity (L☉)',0,0);g.restore();
+STARS.forEach(([n,T,L])=>{const x=X(Math.log10(T)),y=Y(Math.log10(L)),c=tempRGB(T);g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(x,y,5,0,7);g.fill();g.strokeStyle=PT;g.lineWidth=1;g.stroke();
+ if($('nm').checked){g.fillStyle=PT;g.textAlign='left';g.fillText(n,x+8,y+4)}});
+const x=X(S.lt),y=Y(S.ll),c=tempRGB(Math.pow(10,S.lt));
+g.setLineDash([3,4]);g.strokeStyle=PT;g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.lineTo(x,m.t+ph);g.moveTo(x,y);g.lineTo(m.l,y);g.stroke();g.setLineDash([]);
+g.fillStyle=`rgb(${c})`;g.beginPath();g.arc(x,y,10,0,7);g.fill();g.strokeStyle=PT;g.lineWidth=2.5;g.stroke()}
+function sync(){$('t').value=S.lt;$('l').value=S.ll}
+function update(){
+const T=Math.pow(10,S.lt),L=Math.pow(10,S.ll),R=radiusOf(T,L),hide=ch&&ch.type==='B'&&!ch.done,hideW=ch&&ch.type==='C'&&!ch.done;
+$('oT').textContent=Math.round(T).toLocaleString('en-GB')+' K';$('oL').innerHTML=sci(L)+' L☉';
+$('rN').textContent=S.name||'Your star';$('rN2').textContent=S.name?'Real star (approximate values)':'Drag me anywhere';
+$('rR').innerHTML=hide?'?':sci(R)+' R☉';$('rR2').innerHTML=hide?'Work it out from T and L':sci(R*6.957e8)+' m';
+$('rL').innerHTML=sci(L)+' L☉';$('rL2').innerHTML=sci(L*3.828e26)+' W';
+$('rW').textContent=hideW?'?':(Wb/T*1e9).toPrecision(3)+' nm';$('rW2').textContent=hideW?'Work it out from T':Wb/T*1e9<380?'Ultraviolet':Wb/T*1e9>750?'Infrared':'Visible light';
+$('rC').textContent=clsOf(T);$('rC2').textContent='at '+Math.round(T).toLocaleString('en-GB')+' K';
+$('rG').textContent=region(S.lt,S.ll);$('rG2').textContent='Rough guide from position';
+draw()}
+
+// pointer
+const cv=$('hr');let drag=false;
+function pick(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{m,pw,ph}=G,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+S.lt=cl(LT1-(x-m.l)/pw*(LT1-LT0),LT0,LT1);S.ll=cl(LL0+(m.t+ph-y)/ph*(LL1-LL0),LL0,LL1);S.name=null;sync();update()}
+cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId);pick(e)});
+cv.addEventListener('pointermove',e=>{if(drag)pick(e)});
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>drag=false));
+$('t').addEventListener('input',()=>{S.lt=+$('t').value;S.name=null;update()});
+$('l').addEventListener('input',()=>{S.ll=+$('l').value;S.name=null;update()});
+['rad','reg','nm'].forEach(i=>$(i).addEventListener('input',update));
+STARS.forEach(([n,T,L])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{S={lt:Math.log10(T),ll:Math.log10(L),name:n};sync();update()};$('stars').appendChild(b)});
+
+// challenges
+const pick1=a=>a[Math.floor(Math.random()*a.length)],fmtT=T=>T.toLocaleString('en-GB');
+function endCh(){ch=null;$('chT').textContent='Press “New challenge” to start.';$('chR').textContent='';$('ans').value='';$('chIn').hidden=true}
+$('chEnd').onclick=()=>{endCh();update()};
+$('chNew').onclick=()=>{let T,R,L;do{R=pick1([0.05,0.3,1,3,10,30,100,300,800]);T=Math.round(Math.pow(10,3.5+Math.random()*1.0)/100)*100;L=R*R*Math.pow(T/Ts,4)}while(Math.log10(L)<-3.7||Math.log10(L)>5.8);
+ let type=$('ctype').value;if(type==='any')type=pick1(['A','B','C']);
+ ch={type,T,R,L,done:false};$('chR').textContent='';$('ans').value='';
+ if(type==='A'){$('chIn').hidden=true;$('chT').innerHTML=`Place a star with a temperature of <b>${fmtT(T)} K</b> and a radius of <b>${R} R☉</b>. Drag the marker to the right place. The constant-radius lines will help.`}
+ else if(type==='B'){S={lt:Math.log10(T),ll:Math.log10(L),name:null};sync();$('chIn').hidden=false;$('chLab').textContent='Radius (R☉) ';$('chT').innerHTML=`This star has a temperature of <b>${fmtT(T)} K</b> and a luminosity of <b>${sci(L,2)} L☉</b>. Calculate its radius in solar radii and type it in.`}
+ else{S={lt:Math.log10(T),ll:msL(Math.log10(T)),name:null};sync();$('chIn').hidden=false;$('chLab').textContent='λmax (nm) ';$('chT').innerHTML=`A star has a surface temperature of <b>${fmtT(T)} K</b>. Use Wien’s law to calculate its peak wavelength in nanometres and type it in.`}
+ update()};
+$('chCheck').onclick=()=>{if(!ch){$('chR').textContent='Press “New challenge” first.';return}
+ let ok,msg;
+ if(ch.type==='A'){ok=Math.abs(S.lt-Math.log10(ch.T))<0.03&&Math.abs(S.ll-Math.log10(ch.L))<0.15;
+  msg=ok?`Yes. A star of ${ch.R} R☉ at ${fmtT(ch.T)} K has L = ${sci(ch.L,2)} L☉, because L ∝ R²T⁴.`:`Not yet. Your marker is a star of ${sci(radiusOf(Math.pow(10,S.lt),Math.pow(10,S.ll)),2)} R☉ at ${fmtT(Math.round(Math.pow(10,S.lt)))} K. Check both the temperature and the radius line.`}
+ else{let v=parseFloat($('ans').value);if(!isFinite(v)){$('chR').textContent='Type a number first.';return}
+  if(ch.type==='B'){ok=Math.abs(v/ch.R-1)<0.05;msg=ok?`Yes. R = √(L/L☉) ÷ (T/T☉)² = ${sci(ch.R,3)} R☉.`:'Not quite. Rearrange L = 4πR²σT⁴ and compare with the Sun: R/R☉ = √(L/L☉) ÷ (T/T☉)².'}
+  else{const a=Wb/ch.T*1e9;if(v>0&&v<0.01)v*=1e9;ok=Math.abs(v/a-1)<0.03;msg=ok?`Yes. λmax = b / T = 2.898 × 10⁻³ ÷ ${fmtT(ch.T)} = ${a.toPrecision(3)} nm.`:'Not quite. Wien’s law is λmax = b / T, with b = 2.898 × 10⁻³ m K. Remember to convert metres to nanometres.'}}
+ $('chR').innerHTML=`<span class="${ok?'ok':'no'}">${ok?'Correct. ':''}</span>`+msg;if(ok)ch.done=true;update()};
+
+window.addEventListener('resize',update);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update);
+sync();update();
+</script>
+</body>
+</html>

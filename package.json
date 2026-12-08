@@ -1,0 +1,5 @@
+{
+  "name": "physics-sims",
+  "private": true,
+  "scripts": { "build": "node scripts/build-manifest.js" }
+}
