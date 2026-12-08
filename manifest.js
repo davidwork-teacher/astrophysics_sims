@@ -79,7 +79,7 @@ window.SIMS = [
     "slug": "hubbles-law",
     "title": "Hubble’s law and the expanding universe",
     "description": "Watch galaxies recede, read redshifts from spectra, build a Hubble diagram and use its gradient to estimate H₀ and the age of the universe. Includes a mystery universe to measure.",
-    "topic": "Cosmology",
+    "topic": "Unit 5 Cosmology",
     "tags": [
       "Hubble’s law",
       "redshift",
