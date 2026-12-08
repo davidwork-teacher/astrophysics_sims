@@ -76,25 +76,6 @@ window.SIMS = [
     "thumb": null
   },
   {
-    "slug": "parallax-and-parsecs - Copy",
-    "title": "Parallax and the parsec test add",
-    "description": "See how Earth’s orbit makes a nearby star shift against distant stars, how the parsec is defined, and how telescope precision limits the distances we can measure.",
-    "topic": "Distances",
-    "tags": [
-      "Parallax",
-      "parsec",
-      "light-year",
-      "Gaia",
-      "measurement uncertainty"
-    ],
-    "icon": "📐",
-    "order": 42,
-    "level": "A level",
-    "added": "",
-    "href": "sims/parallax-and-parsecs%20-%20Copy.html",
-    "thumb": null
-  },
-  {
     "slug": "hubbles-law",
     "title": "Hubble’s law and the expanding universe",
     "description": "Watch galaxies recede, read redshifts from spectra, build a Hubble diagram and use its gradient to estimate H₀ and the age of the universe. Includes a mystery universe to measure.",
