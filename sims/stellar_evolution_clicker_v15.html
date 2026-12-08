@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⭐ Stellar Evolution Clicker</title>
+<!-- The home page is built from these tags. Fill them in, then save the file in the sims/ folder. -->
+<meta name="description" content="Build a star from hydrogen and click through its evolution.">
+<meta name="sim:topic" content="Unit 5 Astrophysics">
+<meta name="sim:tags" content="stars, fusion, evolution">
+<meta name="sim:icon" content="⭐">
+<meta name="sim:order" content="120">
+<meta name="sim:level" content="A level">
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 50% 30%, #0a0e1a 0%, #030408 70%, #000 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    overflow: hidden; user-select: none;
+  }
+  #game { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+  .parallax-layer {
+    position: absolute; inset: 0; pointer-events: none;
+    transform-origin: 50% 50%;
+  }
+  .parallax-layer .pstar { position: absolute; border-radius: 50%; background: white; }
+  #layerFar .pstar { width: 1px; height: 1px; opacity: 0.4; box-shadow: 0 0 1px #fff; }
+  #layerMid .pstar { width: 2px; height: 2px; opacity: 0.6; box-shadow: 0 0 3px #cfe0ff; }
+  #layerNear .pstar { width: 3px; height: 3px; opacity: 0.55; filter: blur(0.5px); box-shadow: 0 0 6px #ffe9b6; }
+
+  #starStack {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5; pointer-events: none;
+  }
+  
+  #onionLayers {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 2; pointer-events: none; opacity: 1;
+  }
+  .onion-ring {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 2px solid transparent;
+    transition: all 0.4s ease-out;
+    opacity: 0;
+  }
+
+  .region {
+    position: absolute; border-radius: 50%; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+    transition: width 0.3s, height 0.3s, background 0.6s, box-shadow 0.6s, opacity 0.5s;
+  }
+  
+  .region.slow-transition {
+    transition: width 4.5s ease-in-out, height 4.5s ease-in-out,
+                background 4.5s ease-in-out, box-shadow 4.5s ease-in-out,
+                opacity 4.5s ease-in-out;
+  }
+  .region:active { filter: brightness(1.2); }
+  .region.pulse { animation: regionPulse 0.4s; }
+  @keyframes regionPulse { 0% { filter: brightness(2); } 100% { filter: brightness(1); } }
+
+  .region.contract-pulse { animation: contractPulse 0.35s ease-in-out; }
+  @keyframes contractPulse {
+    0%   { transform: translate(-50%, -50%) scale(1); }
+    40%  { transform: translate(-50%, -50%) scale(0.94); }
+    100% { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  #envelope {
+    z-index: 1; cursor: pointer; pointer-events: auto;
+    filter: blur(2px);
+  }
+  #shell {
+    z-index: 2; cursor: pointer; pointer-events: auto;
+    background: radial-gradient(circle at 45% 40%,
+      var(--shell-hi, #ffffff) 0%,
+      var(--shell-color, #aa8855) 55%,
+      var(--shell-color, #aa8855) 88%,
+      transparent 100%);
+    box-shadow: 0 0 18px 2px var(--shell-glow, #aa885588);
+    filter: blur(1.2px);
+  }
+  #core {
+    z-index: 3; cursor: pointer; pointer-events: auto;
+    color: #fff; font-weight: 700; text-shadow: 0 0 10px #000;
+    background: radial-gradient(circle at 38% 32%,
+      #ffffff 0%,
+      var(--core-color, #ffdd88) 50%,
+      var(--core-color, #ffdd88) 100%);
+    box-shadow: 0 0 22px 2px var(--core-glow, #ffdd8899);
+    filter: none;
+  }
+
+  #shellHit { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    border-radius: 50%; z-index: 2; pointer-events: auto; cursor: pointer; background: transparent;
+    transition: width 0.3s, height 0.3s; }
+  #shellHit.slow-transition { transition: width 4.5s ease-in-out, height 4.5s ease-in-out; }
+
+  .ready-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    border-radius: 50%; pointer-events: none; z-index: 4; opacity: 0; transition: opacity 0.3s; }
+  .ready-ring.on { opacity: 1; animation: readyPulse 1.2s ease-in-out infinite; }
+  @keyframes readyPulse {
+    0%, 100% { box-shadow: 0 0 12px 4px #fff8, inset 0 0 12px 4px #fff8; }
+    50% { box-shadow: 0 0 26px 10px #fff, inset 0 0 26px 10px #fff; }
+  }
+
+  #fusionRing { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    border-radius: 50%; pointer-events: none; z-index: 4; opacity: 0; transition: opacity 0.4s; }
+  #fusionRing.on { opacity: 0.6; animation: spin 3s linear infinite; }
+  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+
+  .molecule {
+    position: absolute; width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #aee8ff, #4a9eff 50%, #1a4a99);
+    box-shadow: 0 0 18px #4a9eff88, 0 0 40px #1a4a9933;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 6px #000;
+    transition: transform 0.1s, box-shadow 0.15s;
+    animation: float 6s ease-in-out infinite; z-index: 10;
+  }
+  .molecule:hover { transform: scale(1.15); box-shadow: 0 0 28px #7ac4ff, 0 0 60px #4a9eff66; }
+  .molecule.pop { animation: pop 0.3s forwards; pointer-events: none; }
+  @keyframes pop { to { transform: scale(2); opacity: 0; } }
+  @keyframes float { 0%, 100% { margin-top: 0; } 50% { margin-top: -14px; } }
+
+  .panel { position: absolute; background: rgba(8, 14, 28, 0.85); backdrop-filter: blur(8px);
+    border: 1px solid #2a4a7a; border-radius: 20px; padding: 14px 18px; color: #cfe0ff;
+    z-index: 20; box-shadow: 0 8px 24px #000a; }
+  #statsPanel { top: 16px; left: 16px; min-width: 240px; }
+  .panel-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 2px; color: #6a8fc0; margin-bottom: 10px; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 3px 0; border-bottom: 1px solid #1a2a4488; }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .val { color: #ffe9b6; font-weight: 700; }
+  .stat-row .val.good { color: #9dff9d; }
+  .stat-row .val.warn { color: #ffb86b; }
+  .stat-row .val.bad { color: #ff7a7a; }
+  .stat-row .val.dim { color: #4a5a6a; font-weight: 400; }
+
+  #tempPanel { top: 16px; right: 16px; min-width: 200px; }
+  .temp-line { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; padding: 4px 0; }
+  .temp-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #ffffff33; flex-shrink: 0; }
+  .temp-line .label { flex: 1; color: #8ba9d4; }
+  .temp-line .val { font-weight: 700; color: #ffe9b6; }
+
+  #legend { right: 16px; bottom: 90px; padding: 12px 14px; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #legend .legend-title { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 1px; color: #6a8fc0; }
+  #legendBar { width: 18px; height: 150px; border-radius: 4px; border: 1px solid #ffffff22; }
+  #legendLabels { display: flex; flex-direction: column; justify-content: space-between; height: 150px;
+    font-size: 0.55rem; color: #7a9ac0; text-align: center; position: absolute; left: 2px; top: 38px; pointer-events: none; }
+  #legendLabels span { line-height: 1; }
+
+  #phasePanel { top: 16px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 260px; }
+  #phasePanel .phase-name { font-size: 1.15rem; font-weight: 700; color: #ffe9b6; margin-bottom: 3px; text-shadow: 0 0 12px #ffbb3366; }
+  #phasePanel .phase-desc { font-size: 0.72rem; color: #8ba9d4; line-height: 1.35; }
+
+  #messageBar { bottom: 88px; left: 50%; transform: translateX(-50%); text-align: center;
+    font-size: 0.9rem; padding: 10px 22px; border-radius: 40px; max-width: 540px;
+    transition: 0.3s; color: #e3f0ff; }
+  #messageBar.success { border-color: #4a8a4a; color: #c8ffc0; }
+  #messageBar.danger { border-color: #8a4a4a; color: #ffc8c0; }
+  #messageBar.warn { border-color: #8a7a3a; color: #ffe8a0; }
+  #messageBar.info { border-color: #4a6a8a; color: #c0d8ff; }
+
+  #actionBar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; z-index: 25; }
+  .action-btn { background: #1a2a44; border: 1px solid #3e5a7e; border-radius: 40px; padding: 12px 28px;
+    color: #d0e2ff; font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.15s;
+    box-shadow: 0 4px 0 #0b121e; letter-spacing: 0.5px; }
+  .action-btn:hover:not(:disabled) { background: #2a4a6e; transform: translateY(-2px); box-shadow: 0 6px 0 #0b121e; }
+  .action-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #0b121e; }
+  .action-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+  .action-btn.primary { background: #2a4a7a; border-color: #5e8fc0; color: #fff; }
+  .action-btn.primary:hover:not(:disabled) { background: #3a6a9e; }
+  .action-btn.danger-btn { background: #4a1a1a; border-color: #8a3a3a; color: #ffc8c8; }
+  .action-btn.danger-btn:hover:not(:disabled) { background: #6a2a2a; }
+
+  #debugPanel {
+    position: absolute; bottom: 20px; left: 16px;
+    display: flex; flex-direction: column; gap: 6px;
+    z-index: 30;
+    background: rgba(40, 20, 10, 0.85); border: 1px solid #8a5a2a;
+    border-radius: 16px; padding: 10px 12px; backdrop-filter: blur(6px);
+  }
+  #debugPanel .dbg-title { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 2px; color: #ffaa66; margin-bottom: 2px; text-align: center; }
+  #debugPanel .dbg-row { display: flex; gap: 6px; }
+  .dbg-btn {
+    background: #3a2414; border: 1px solid #8a5a2a; border-radius: 10px;
+    padding: 6px 10px; color: #ffc88a; font-size: 0.75rem; font-weight: 700;
+    cursor: pointer; transition: 0.12s; min-width: 56px;
+  }
+  .dbg-btn:hover { background: #5a3a20; color: #fff; }
+  .dbg-btn:active { transform: scale(0.95); }
+
+  #timeline { position: absolute; left: 50%; bottom: 138px; transform: translateX(-50%); display: flex; gap: 4px; z-index: 20; }
+  .tl-step { width: 44px; text-align: center; font-size: 0.5rem; text-transform: uppercase;
+    letter-spacing: 0.3px; color: #3a5a7a; transition: 0.3s; }
+  .tl-step .dot { width: 8px; height: 8px; border-radius: 50%; background: #1a2a3a;
+    border: 2px solid #2a4a6a; margin: 0 auto 3px; transition: 0.3s; }
+  .tl-step.active .dot { background: #ffd966; border-color: #fff3c9; box-shadow: 0 0 10px #ffbb33; }
+  .tl-step.active { color: #ffe9b6; }
+  .tl-step.done .dot { background: #4a8a4a; border-color: #8aff8a; }
+  .tl-step.done { color: #7aaa7a; }
+
+  #flash { position: fixed; inset: 0; background: white; opacity: 0; pointer-events: none; z-index: 999; }
+  #flash.go { animation: flashAnim 0.8s ease-out; }
+  @keyframes flashAnim { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+
+  .float-text { position: absolute; color: #9dff9d; font-weight: 700; font-size: 1rem;
+    pointer-events: none; z-index: 30; animation: floatUp 0.8s forwards; text-shadow: 0 0 8px #4aff4a; }
+  @keyframes floatUp { to { transform: translateY(-60px); opacity: 0; } }
+
+  @media (max-width: 720px) {
+    #statsPanel { min-width: 150px; padding: 8px 10px; }
+    #statsPanel .stat-row { font-size: 0.72rem; }
+    #tempPanel { min-width: 130px; padding: 8px 10px; }
+    #tempPanel .temp-line { font-size: 0.7rem; }
+    #phasePanel { min-width: 180px; padding: 8px 12px; }
+    #phasePanel .phase-name { font-size: 0.9rem; }
+    #phasePanel .phase-desc { font-size: 0.62rem; }
+    #legend { width: 56px; padding: 8px; bottom: 80px; }
+    #legendBar, #legendLabels { height: 110px; }
+    #legendLabels { top: 30px; font-size: 0.48rem; }
+    #timeline { bottom: 120px; gap: 2px; }
+    .tl-step { width: 30px; font-size: 0.4rem; letter-spacing: 0; }
+    .action-btn { padding: 10px 16px; font-size: 0.8rem; }
+    #messageBar { max-width: 88vw; font-size: 0.72rem; bottom: 78px; }
+    #debugPanel { padding: 6px 8px; bottom: 12px; left: 8px; }
+    .dbg-btn { padding: 5px 8px; font-size: 0.68rem; min-width: 46px; }
+  }
+
+#envelope{border:1.5px solid rgba(140,170,220,.6);filter:none}
+#shell{border:2px dashed rgba(255,190,90,.9);filter:none}
+#core{border:2px solid rgba(255,255,255,.85)}
+.noborder{border-color:transparent!important}
+.hl{outline:3px solid #fff;outline-offset:3px}.temp-line.hl{background:#ffffff22;border-radius:6px;outline:none}
+#swatchCore{border-radius:50%;border:2px solid #fff}#swatchShell{border-radius:50%;border:2px dashed #ffbe5a}#swatchEnv{border-radius:50%;border:2px solid #8caadc}
+.region.fusing::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid #ffd966;box-shadow:0 0 14px #ffbb33;animation:fuse 1.1s ease-in-out infinite;pointer-events:none}
+@keyframes fuse{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+#remnant{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;z-index:6;pointer-events:none;opacity:0;transition:opacity .6s}
+#remnant.wd{opacity:1;width:16px;height:16px;background:radial-gradient(#fff,#bfe3ff);box-shadow:0 0 20px 6px #aaddff}
+#remnant.ns{opacity:1;width:9px;height:9px;background:#fff;box-shadow:0 0 16px 6px #8fc4ff}
+#remnant.ns::before{content:'';position:absolute;left:50%;top:50%;width:170px;height:3px;margin:-1.5px 0 0 -85px;background:linear-gradient(90deg,transparent,#9cf 45%,#fff 50%,#9cf 55%,transparent);animation:beam 1.2s linear infinite}
+@keyframes beam{to{transform:rotate(360deg)}}
+#remnant.bh{opacity:1;width:36px;height:36px;background:#000;box-shadow:0 0 0 4px #ffaa00,0 0 22px 10px #ff6600}
+#shock{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #ffe9b6;box-shadow:0 0 30px 10px #ffaa44,inset 0 0 30px #ff6622;opacity:0;pointer-events:none;z-index:6}
+#shock.go{animation:shock 2.2s ease-out}
+@keyframes shock{0%{transform:scale(.3);opacity:1}100%{transform:scale(22);opacity:0}}
+.lbl{display:none;position:absolute;z-index:6;font-size:.7rem;color:#e3f0ff;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px #000,0 0 8px #000}
+body.labels .lbl{display:block}
+.lbl.r{transform:translateY(-50%)}.lbl.l{transform:translate(-100%,-50%)}
+.lbl.r::before,.lbl.l::after{content:'';display:inline-block;width:22px;height:1px;background:#e3f0ff;vertical-align:middle}
+.lbl.r::before{margin-right:6px}.lbl.l::after{margin-left:6px}
+#layerKey{display:none;top:170px;right:16px;min-width:210px}
+.orbit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed rgba(200,215,255,.35);pointer-events:none;z-index:2;opacity:0;transition:opacity .6s}
+.orbit.sun{border-color:rgba(255,220,120,.7)}
+.orbit span{position:absolute;left:50%;top:-1.5em;transform:translateX(-50%);font-size:.62rem;color:#b8c8ee;white-space:nowrap;text-shadow:0 0 4px #000}
+#hrPanel{left:16px;top:300px;padding:10px 12px}#hrCanvas{width:220px;height:170px;display:block}
+@media (max-height:700px){#hrPanel{display:none}}
+#zoomCtl{position:absolute;right:16px;bottom:20px;display:flex;gap:6px;align-items:center;z-index:25}
+.zbtn{background:#1a2a44;border:1px solid #3e5a7e;border-radius:8px;min-width:34px;height:34px;color:#d0e2ff;font-size:1rem;cursor:pointer}.zbtn:hover{background:#2a4a6e}
+#scaleBar{display:flex;flex-direction:column;align-items:flex-end;margin-right:6px;font-size:.65rem;color:#9fb8e0}
+#scaleLine{height:5px;border:1px solid #9fb8e0;border-top:none;margin-bottom:2px}
+#shell.fusing::after{display:none}
+.parallax-layer{transition:transform .12s ease-out}
+#snCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+#envelope.convective::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.12) 0 10deg,transparent 10deg 30deg);animation:cvspin 20s linear infinite;pointer-events:none}
+@keyframes cvspin{to{transform:rotate(360deg)}}
+body.neb .orbit{transition:width .6s ease-out,height .6s ease-out,opacity .6s}
+#envelope{transition:width .5s ease-out,height .5s ease-out}
+#inset{right:16px;top:150px;width:228px;padding:10px 10px 8px}
+#insetView{position:relative;width:208px;height:196px}
+#insetStack{position:absolute;left:50%;top:50%;width:0;height:0;z-index:1}
+#insetEnv{position:absolute;left:50%;top:50%;width:176px;height:176px;transform:translate(-50%,-50%);border-radius:50%;opacity:0;transition:opacity .4s;pointer-events:none}
+#insetCap{font-size:.62rem;color:#9fb8e0;line-height:1.35;margin-top:4px;min-height:2.7em}
+#insetStack .lbl{font-size:.6rem}#insetStack .lbl::before,#insetStack .lbl::after{width:6px}
+#insetEnv.convective::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.12) 0 10deg,transparent 10deg 30deg);animation:cvspin 20s linear infinite;pointer-events:none}
+#layerKey{top:150px;right:260px}
+#trueMark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;z-index:4;pointer-events:none;opacity:0;border:1.5px dashed rgba(255,255,255,.85)}
+#trueMark.tiny{border:none;width:22px!important;height:22px!important;opacity:1;background:linear-gradient(#fff,#fff) center/1px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 1px no-repeat;-webkit-mask:radial-gradient(circle,transparent 3px,#000 4px);mask:radial-gradient(circle,transparent 3px,#000 4px);animation:markpulse 1.6s ease-in-out infinite}
+@keyframes markpulse{50%{opacity:.35}}
+html,body,#game{overflow:clip!important}   /* clip, not hidden: the oversized starfield must never make the page scrollable */
+#starStack,#zoomCtl{display:none}
+body.truefull #starStack{display:block}body.truefull #zoomCtl{display:flex}
+#scalePanel{right:16px;top:150px;width:228px;padding:10px;cursor:pointer}body.truefull #scalePanel{display:none}
+#scaleCv{width:208px;height:196px;display:block}
+#scaleCap{font-size:.62rem;color:#9fb8e0;margin-top:4px;min-height:2.7em;line-height:1.35}
+body:not(.truefull) #inset{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:440px;background:none;border:none;box-shadow:none;backdrop-filter:none;padding:0}
+body:not(.truefull) #insetView{zoom:2;margin:0 auto}
+body:not(.truefull) #inset .panel-title{display:none}
+body:not(.truefull) #insetCap{font-size:.85rem;text-align:center;min-height:3.2em;max-width:440px;margin:6px auto 0;color:#cfe0ff}
+#modeTabs{display:flex;gap:6px;justify-content:center;margin-bottom:6px}body.truefull #modeTabs{display:none}
+#modeTabs button,#toSchem{background:#14233c;border:1px solid #3e5a7e;border-radius:8px;color:#bcd2f5;font-size:.72rem;padding:4px 10px;cursor:pointer}
+#modeTabs button.on{background:#2d4f86;color:#fff}#toSchem{display:none;padding:0 6px;margin-left:4px}body.truefull #toSchem{display:inline-block}
+#viewCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#inset.bem #insetEnv,#inset.bem #insetStack{visibility:hidden}
+#layerKey{left:16px;right:auto;top:500px}
+body:not(.truefull) #inset{pointer-events:none}
+#inset .region,#shellHit,#modeTabs,#modeTabs button,#toSchem{pointer-events:auto}
+#insetEnv{transition:opacity .4s,width 1.2s ease-in-out,height 1.2s ease-in-out}
+#envelope{transition:width 1s ease-in-out,height 1s ease-in-out}
+.orbit,body.neb .orbit{transition:width 1s ease-in-out,height 1s ease-in-out,opacity .6s}
+#inset.cvm #insetStack{visibility:hidden}
+#beMini{display:none;position:absolute;left:calc(100% + 14px);top:120px;width:184px;cursor:pointer;border:1px solid #3e5a7e;border-radius:8px;overflow:hidden;background:#060e1f;pointer-events:auto}
+#beMini canvas{width:184px;height:144px;display:block}
+body:not(.truefull) #inset.fus:not(.bem) #beMini{display:block}
+#beBack{display:none;position:absolute;inset:0;z-index:8;cursor:pointer;pointer-events:auto}#inset.bem #beBack{display:block}
+#animBtn{display:none}#inset.fus #animBtn{display:inline-block}
+#topStack{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:20;max-width:min(560px,52vw)}
+#topStack #phasePanel{position:static;transform:none;top:auto;left:auto}
+#topStack #timeline{position:static;transform:none;bottom:auto;left:auto}
+.panel-title,.dbg-title{cursor:pointer;user-select:none}
+#statsPanel .panel-title::after,#tempPanel .panel-title::after,#hrPanel .panel-title::after,.dbg-title::after{content:' ▾';opacity:.6}
+.collapsed > .panel-title::after,.collapsed > .dbg-title::after{content:' ▸'}
+.panel.collapsed > :not(.panel-title),#debugPanel.collapsed > :not(.dbg-title){display:none!important}
+.panel.collapsed > .panel-title,#debugPanel.collapsed > .dbg-title{margin-bottom:0}
+#statsPanel.collapsed ~ #hrPanel{top:76px}
+#specBadge{display:none;background:rgba(120,80,10,.88);border:1px solid #d9a441;color:#ffe1a6;font-size:.7rem;padding:3px 10px;border-radius:999px;pointer-events:none;text-align:center}
+#messageBar{max-width:min(800px,74vw);font-size:.8rem;padding:8px 22px;border-radius:28px}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="layerFar"  class="parallax-layer"></div>
+  <div id="layerMid"  class="parallax-layer"></div>
+  <div id="layerNear" class="parallax-layer"></div>
+
+  <div id="statsPanel" class="panel">
+    <div class="panel-title">Star Properties</div>
+    <div class="stat-row"><span>Mass</span><span class="val" id="statMass">0.00 M☉</span></div>
+    <div class="stat-row"><span>Luminosity</span><span class="val" id="statLum">—</span></div>
+    <div class="stat-row"><span>Surface T</span><span class="val" id="statTs">—</span></div>
+    <div class="stat-row"><span>Radius</span><span class="val" id="statR">—</span></div>
+    <div class="stat-row"><span id="fuelHLabel">Core H</span><span class="val" id="statFuelH">—</span></div>
+    <div class="stat-row"><span>He Fuel</span><span class="val" id="statFuelHe">—</span></div>
+    <div class="stat-row"><span>Age</span><span class="val" id="statAge">0 yr</span></div>
+  </div>
+
+  <div id="tempPanel" class="panel">
+    <div class="panel-title">Layer temperatures</div>
+    <div class="temp-line"><div class="temp-swatch" id="swatchCore"></div><span class="label">Core</span><span class="val" id="tempCore">—</span></div>
+    <div class="temp-line"><div class="temp-swatch" id="swatchShell"></div><span class="label">Shell</span><span class="val" id="tempShell">—</span></div>
+    <div class="temp-line"><div class="temp-swatch" id="swatchEnv"></div><span class="label">Outer layer</span><span class="val" id="tempEnv">—</span></div>
+  </div>
+
+  <div id="phasePanel" class="panel">
+    <div class="phase-name" id="phaseName">Interstellar Cloud</div>
+    <div class="phase-desc" id="phaseDesc">Click H₂ molecules to gather mass.</div>
+  </div>
+
+  <div id="starStack">
+    <div id="envelope" class="region"></div>
+    <div id="shell" class="region"></div>
+    <div id="onionLayers"></div>
+    <div id="core" class="region"></div>
+    <div id="shellHit"></div>
+    <div class="ready-ring" id="coreReadyRing"></div>
+    <div class="ready-ring" id="shellReadyRing"></div>
+    <div id="fusionRing"></div>
+    <div id="remnant"></div><div id="shock"></div><div class="lbl" id="lblEnv"></div><div class="lbl" id="lblShell"></div><div class="lbl" id="lblCore"></div><div id="trueMark"></div><div class="lbl" id="lblMark"></div>
+  </div>
+
+  <div id="scalePanel" class="panel"><div class="panel-title">True scale <span style="opacity:.6">· log · click to enlarge</span></div><canvas id="scaleCv" width="416" height="392"></canvas><div id="scaleCap"></div></div>
+  <div id="inset" class="panel"><div class="panel-title">Cross-section <span style="opacity:.6">· click layers</span> <button id="toSchem" title="Make the schematic the main view">⤢</button></div>
+  <div id="modeTabs"><button data-m="layers" class="on">Layers</button><button data-m="fusion">Fusion</button><button data-m="forces">Forces</button><button data-m="cv">Convection 🎓</button><button id="animBtn" title="Play or pause the continuous reactions">⏸ Animation</button></div><div id="insetView"><div id="insetEnv"></div><div id="insetStack"><div class="lbl" id="lblInsEnv"></div></div><canvas id="viewCv" width="512" height="480"></canvas><div id="beBack" title="Back to the particle view"></div></div><div id="insetCap"></div>
+  <div id="beMini" title="Click to enlarge"><canvas id="beMiniCv" width="368" height="288"></canvas></div></div>
+  <div id="layerKey" class="panel"></div>
+  <div id="hrPanel" class="panel"><div class="panel-title">HR diagram</div><canvas id="hrCanvas" width="440" height="340"></canvas></div>
+  <div id="zoomCtl"><div id="scaleBar"><div id="scaleLine"></div><span id="scaleTxt"></span></div><button class="zbtn" id="zOut" title="Zoom out">−</button><button class="zbtn" id="zIn" title="Zoom in">+</button><button class="zbtn" id="zFit" title="Fit star on screen">Fit</button><button class="zbtn" id="zOrb" title="Show/hide Sun and planet orbits">◎</button></div>
+  <div id="messageBar" class="panel info">Click the blue H₂ molecules floating around to start building your star!</div>
+
+  <div id="timeline">
+    <div class="tl-step" data-phase="cloud"><div class="dot"></div>Cloud</div>
+    <div class="tl-step" data-phase="protostar"><div class="dot"></div>Proto</div>
+    <div class="tl-step" data-phase="main"><div class="dot"></div>Main</div>
+    <div class="tl-step" data-phase="shell"><div class="dot"></div>Shell H</div>
+    <div class="tl-step" data-phase="corehe"><div class="dot"></div>Core He</div>
+    <div class="tl-step" data-phase="planetarynebula"><div class="dot"></div>Nebula</div>
+    <div class="tl-step" data-phase="dwarf"><div class="dot"></div>Dwarf</div>
+    <div class="tl-step" data-phase="supernova"><div class="dot"></div>SN</div>
+    <div class="tl-step" data-phase="remnant"><div class="dot"></div>Remnant</div>
+  </div>
+
+  <div id="actionBar">
+    <button class="action-btn primary" id="fuseBtn" disabled>⚛️ FUSE</button>
+    <button class="action-btn" id="lblBtn">🏷 Labels</button>
+    <button class="action-btn danger-btn" id="resetBtn">↺ RESTART</button>
+  </div>
+
+  <div id="legend" class="panel">
+    <div class="legend-title">Temp (log)</div>
+    <div id="legendBar"></div>
+    <div id="legendLabels">
+      <span>1 GK</span><span>100 MK</span><span>10 MK</span><span>1 MK</span>
+    </div>
+  </div>
+
+  <div id="debugPanel" class="collapsed">
+    <div class="dbg-title">⚙️ Debug · +Mass</div>
+    <div class="dbg-row">
+      <button class="dbg-btn" data-mass="0.25">+0.25</button>
+      <button class="dbg-btn" data-mass="0.50">+0.50</button>
+    </div>
+    <div class="dbg-row">
+      <button class="dbg-btn" data-mass="1.00">+1.00</button>
+      <button class="dbg-btn" data-mass="2.00">+2.00</button>
+    </div>
+    <div class="dbg-row"><button class="dbg-btn" id="autoBtn" style="flex:1" title="Clicks the main button once a second">▶ Auto: 1 click/s</button></div>
+  </div>
+</div>
+
+<canvas id="snCanvas"></canvas>
+<div id="flash"></div>
+
+<script>
+(function() {
+  // ═══════════════════════════════════════════════════════════════
+  //  CONSTANTS
+  // ═══════════════════════════════════════════════════════════════
+  const MOLECULE_MASS = 0.02;
+  const MAX_MOLECULES = 18;
+  const SPAWN_INTERVAL = 900;
+  const PHASES = ['cloud','protostar','main','shell','corehe','planetarynebula','dwarf','supernova','remnant'];
+  const THRESHOLDS = { protostar: 0.03, main: 0.08, heliumMin: 0.5, supernova: 10.0, ecsn: 8.0, ecsnHi: 9.0, heliumFlash: 2.0, blackHole: 20.0 };
+  const IGNITION = { H: 10, He: 100 };
+  const LOG_TMIN = Math.log10(1);
+  const LOG_TMAX = Math.log10(1000);
+  const NEBULA_CLICKS = 5;
+  const coreMass = m => (m >= THRESHOLDS.ecsnHi && m < THRESHOLDS.supernova) ? 1.3 : Math.max(1.4, 0.075 * Math.pow(m, 1.2));   // remnant core mass (M☉): neutron star up to ~3, black hole above
+  const shellP = () => { const a = state.shellStart || 20; return Math.min(1, Math.max(0, (state.shellCoreHeat - a) / (IGNITION.He - a))); };   // progress up the giant branch
+  const sagb = () => state.mass >= THRESHOLDS.ecsn && state.mass < THRESHOLDS.supernova;   // super-AGB stars, 8–10 M☉
+  const isEC = () => state.mass >= THRESHOLDS.ecsnHi && state.mass < THRESHOLDS.supernova;   // electron-capture supernova, 9–10 M☉
+  const isRD = () => state.mass < THRESHOLDS.heliumMin;   // red dwarf: fully convective, never fuses helium
+  const msT = m => m < 0.5 ? 2300 + 3100 * m : 5772 * Math.pow(m, 0.55);   // main-sequence surface T (K)
+  const NEB_YR = 2500, NEB_V = 4.2;   // years per click; 20 km/s ≈ 4.2 AU per year
+  const nebAU = () => 1 + NEB_V * NEB_YR * (NEBULA_CLICKS - state.nebulaClicksLeft);
+  const fmtDist = au => Math.round(au).toLocaleString() + ' AU' + (au >= 6000 ? ' (' + (au / 63241).toFixed(2) + ' ly)' : '');
+  const msLife = () => 1e10 * Math.pow(Math.max(state.mass, 0.1), -2.5); // main-sequence lifetime, years (t ∝ M^-2.5)
+
+  const CORE_BASE = {
+    cloud: 26, protostar: 34, main: 42,
+    shell: 32,
+    corehe: 34,
+    planetarynebula: 20,
+    dwarf: 16,
+    supernova: 28,
+    remnant: 18
+  };
+  const CORE_MASS_SCALE = 2.5;
+
+  const PHASE_STYLE = {
+    cloud:     { label: 'Interstellar Cloud',        desc: () => 'Click H₂ molecules to gather mass.' },
+    protostar: { label: 'Protostar',                 desc: () => 'Contracting and heating. Click FUSE to ignite H when ready.' },
+    main:      { label: 'Main Sequence',             desc: (s) => s.mass < THRESHOLDS.heliumMin ? '🎓 Beyond the specification. Red dwarf: fully convective, so the whole star mixes and ALL its hydrogen can fuse. Click anywhere to burn H.' : 'Core H fusion. Click the CORE to burn hydrogen.' },
+    shell:     { label: 'Red Giant — Shell H Fusion', desc: () => 'Click the SHELL to burn H — this also contracts and heats the core. Or click the CORE directly to contract and heat it.' },
+    corehe:    { label: 'Red Giant — Core He Fusion', desc: (s) => {
+                  if (s.mass >= THRESHOLDS.supernova) {
+                    const elements = HEAVY_ELEMENTS.map(e => e.name);
+                    const curr = elements[Math.min(state.heavyElementPhase, 5)];
+                    const next = elements[Math.min(state.heavyElementPhase + 1, 5)];
+                    return `Onion-shell fusion! Burning ${curr} in the core. ${state.heavyElementPhase >= 5 ? 'Core collapse imminent!' : `Next: ${next}.`}`;
+                  }
+                  return s.fuelH > 0
+                    ? `Core He fusion${s.mass <= THRESHOLDS.heliumFlash ? ' (after helium flash)' : ' (smooth ignition)'}. Shell H fusion continues alongside — click the SHELL to burn H, or the CORE to burn He.`
+                    : `Core He fusion${s.mass <= THRESHOLDS.heliumFlash ? ' (after helium flash)' : ' (smooth ignition)'}. Shell is quiet. Click the CORE to burn He.`;
+                } },
+    planetarynebula: { label: 'Planetary Nebula',     desc: (s) => `The ejected envelope glows, lit by the exposed core. Click the NEBULA (outer halo) to disperse it — ${s.nebulaClicksLeft} click${s.nebulaClicksLeft === 1 ? '' : 's'} left.` },
+    dwarf:     { label: 'White Dwarf',               desc: () => state.heDwarf ? 'Helium white dwarf: all the hydrogen fused to helium and the star is too cool to fuse helium. A single red dwarf cannot have reached this stage yet: the universe is too young (the few helium white dwarfs that exist came from binary stars).' : 'White dwarf: no fusion, held up by electron degeneracy pressure. Mass must be below 1.4 M☉ (Chandrasekhar limit).' },
+    supernova: { label: 'Supernova',                 desc: () => state.ecsn ? 'Electron-capture collapse: a weak supernova.' : 'Core collapse! Massive explosion.' },
+    remnant:   { label: 'Neutron Star / Black Hole', desc: (s) => s.isBH ? 'Black hole — remnant core above ~3 M☉, too massive for neutron degeneracy pressure to resist gravity.' : 'Neutron star — remnant core 1.4–3 M☉, held up by neutron degeneracy pressure.' }
+  };
+
+  const SHELL_REASON = {
+    cloud:     () => 'No shell yet — the cloud hasn\'t collapsed into a star.',
+    protostar: (t) => `Shell not yet distinct — the protostar is still contracting. Shell is only ${t.shell.toFixed(1)} MK. Ignite the core first.`,
+    main:      (t) => `Shell too cool for H fusion (${t.shell.toFixed(1)} MK, needs ${IGNITION.H} MK) — its H hasn't been ignited. Core H fusion is happening instead. Click the CORE.`,
+    corehe:    (t) => `Shell too cool for fusion (${t.shell.toFixed(1)} MK, needs ${IGNITION.H} MK) — its H was consumed during the shell phase. Fusion is in the core. Click the CORE.`,
+    planetarynebula: () => 'The shell is gone — the envelope has been ejected. Click the NEBULA (outer halo) to disperse it.',
+    dwarf:     () => 'No shell — the star has ended. The faint halo is the dispersed nebula.',
+    supernova: () => 'No shell — the star has exploded.',
+    remnant:   () => 'No shell — stellar remnant remains.'
+  };
+
+  const HEAVY_ELEMENTS = [
+    { name: 'Helium', color: '#ffdd66', t: '~0.1 GK' },
+    { name: 'Carbon', color: '#cccccc', t: '~0.6 GK' },
+    { name: 'Neon', color: '#ff66cc', t: '~1.2 GK' },
+    { name: 'Oxygen', color: '#99ccff', t: '~1.5 GK' },
+    { name: 'Silicon', color: '#ffff99', t: '~3 GK' },
+    { name: 'Iron', color: '#888888', t: '—' }
+  ];
+
+  // ═══════════════════════════════════════════════════════════════
+  //  STATE
+  // ═══════════════════════════════════════════════════════════════
+  let state = {
+    mass: 0, phase: 'cloud', fuelH: 100, fuelHe: 100, age: 0, gameOver: false,
+    shellCoreHeat: 20,
+    nebulaClicksLeft: NEBULA_CLICKS,
+    nebulaDispersal: 0,
+    heavyElementPhase: 0
+  };
+
+  // DOM refs
+  const gameEl = document.getElementById('game');
+  const envelopeEl = document.getElementById('envelope');
+  const shellEl = document.getElementById('shell');
+  const coreEl = document.getElementById('core');
+  const shellHitEl = document.getElementById('shellHit');
+  const coreReadyRing = document.getElementById('coreReadyRing');
+  const shellReadyRing = document.getElementById('shellReadyRing');
+  const fusionRingEl = document.getElementById('fusionRing');
+  const onionLayersEl = document.getElementById('onionLayers');
+  const remnantEl = document.getElementById('remnant'), shockEl = document.getElementById('shock'), layerKey = document.getElementById('layerKey');
+  const statTs = document.getElementById('statTs'), statR = document.getElementById('statR');
+  
+  const statMass = document.getElementById('statMass');
+  const statLum = document.getElementById('statLum');
+  const statFuelH = document.getElementById('statFuelH');
+  const statFuelHe = document.getElementById('statFuelHe');
+  const statAge = document.getElementById('statAge');
+  const fuelHLabel = document.getElementById('fuelHLabel');
+
+  const tempCore = document.getElementById('tempCore');
+  const tempShell = document.getElementById('tempShell');
+  const tempEnv = document.getElementById('tempEnv');
+  const swatchCore = document.getElementById('swatchCore');
+  const swatchShell = document.getElementById('swatchShell');
+  const swatchEnv = document.getElementById('swatchEnv');
+
+  const phaseName = document.getElementById('phaseName');
+  const phaseDesc = document.getElementById('phaseDesc');
+  const messageBar = document.getElementById('messageBar');
+  const fuseBtn = document.getElementById('fuseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const flashEl = document.getElementById('flash');
+  const timelineSteps = document.querySelectorAll('.tl-step');
+  const legendBar = document.getElementById('legendBar');
+
+  // ═══════════════════════════════════════════════════════════════
+  //  COLOUR MAPPING
+  // ═══════════════════════════════════════════════════════════════
+  function tempToColor(tempMK) {
+    if (tempMK <= 0) return '#111822';
+    const logT = Math.log10(Math.max(0.1, tempMK));
+    let t = (logT - LOG_TMIN) / (LOG_TMAX - LOG_TMIN);
+    t = Math.max(0, Math.min(1, t));
+    const stops = [
+      { p: 0.00, c: [120, 20, 10] },
+      { p: 0.20, c: [200, 60, 20] },
+      { p: 0.40, c: [255, 140, 40] },
+      { p: 0.60, c: [255, 230, 160] },
+      { p: 0.80, c: [240, 245, 255] },
+      { p: 1.00, c: [170, 200, 255] }
+    ];
+    let lo = stops[0], hi = stops[stops.length - 1];
+    for (let i = 0; i < stops.length - 1; i++) {
+      if (t >= stops[i].p && t <= stops[i + 1].p) { lo = stops[i]; hi = stops[i + 1]; break; }
+    }
+    const span = hi.p - lo.p || 1;
+    const f = (t - lo.p) / span;
+    const r = Math.round(lo.c[0] + (hi.c[0] - lo.c[0]) * f);
+    const g = Math.round(lo.c[1] + (hi.c[1] - lo.c[1]) * f);
+    const b = Math.round(lo.c[2] + (hi.c[2] - lo.c[2]) * f);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function rgbWithAlpha(rgb, alpha) {
+    const m = rgb.match(/\d+/g);
+    if (!m) return rgb;
+    return `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})`;
+  }
+
+  function lighten(rgb, factor) {
+    const m = rgb.match(/\d+/g);
+    if (!m) return rgb;
+    const r = Math.round(parseInt(m[0]) + (255 - parseInt(m[0])) * factor);
+    const g = Math.round(parseInt(m[1]) + (255 - parseInt(m[1])) * factor);
+    const b = Math.round(parseInt(m[2]) + (255 - parseInt(m[2])) * factor);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function buildLegend() {
+    const stops = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const logT = LOG_TMIN + t * (LOG_TMAX - LOG_TMIN);
+      stops.push(`${tempToColor(Math.pow(10, logT))} ${t * 100}%`);
+    }
+    legendBar.style.background = `linear-gradient(to top, ${stops.join(', ')})`;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  PARALLAX STARFIELD
+  // ═══════════════════════════════════════════════════════════════
+  function buildParallaxLayer(container, count, sizeRange, tint) {
+    const w = window.innerWidth, h = window.innerHeight;
+    count *= 8;   // spread over 3×3 screens so the field can be scaled with zoom
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement('div');
+      s.className = 'pstar';
+      const sz = sizeRange[0] + Math.random() * (sizeRange[1] - sizeRange[0]);
+      s.style.width = sz + 'px';
+      s.style.height = sz + 'px';
+      s.style.left = (Math.random() * 3 - 1) * w + 'px';
+      s.style.top  = (Math.random() * 3 - 1) * h + 'px';
+      if (tint && Math.random() < 0.4) s.style.background = tint;
+      container.appendChild(s);
+    }
+  }
+
+  function buildParallax() {
+    buildParallaxLayer(document.getElementById('layerFar'),  90, [0.7, 1.3], null);
+    buildParallaxLayer(document.getElementById('layerMid'),  45, [1.5, 2.3], '#cfe0ff');
+    buildParallaxLayer(document.getElementById('layerNear'), 14, [2.8, 4.0], '#ffe9b6');
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  TEMPERATURES
+  // ═══════════════════════════════════════════════════════════════
+  function computeTemperatures() {
+    state.mass = Math.round(state.mass * 1e4) / 1e4;
+    const m = state.mass;
+    if (m < 0.005) return { core: 0, shell: 0, env: 0 };
+    let core = 0, shell = 0, env = 0;
+
+    switch (state.phase) {
+      case 'cloud':     core = 0.02 * m; shell = 0.01 * m; env = 0.005 * m; break;
+      case 'protostar': core = m < 0.08 ? 2 + 100 * m : 10 + 6 * Math.log10(m / 0.08); shell = 0.5 + m * 2; env = 0.1 + m * 0.5; break;
+      case 'main':      core = 10 + 22 * Math.log10(1 + m); shell = 2 + m * 1.5; env = 0.5 + m * 0.4; break;
+      case 'shell':     core = state.shellCoreHeat; shell = 15 + m * 4; env = 1 + m * 0.8; break;
+      case 'corehe':    core = (m >= THRESHOLDS.supernova) ? [200, 600, 1200, 1500, 3000, 3500][Math.min(state.heavyElementPhase, 5)] : 100 + m * 5; 
+                        shell = (state.fuelH > 0) ? 12 + m * 3 : 8 + m * 2; 
+                        env = 0.8 + m * 0.6; break;
+      case 'planetarynebula': core = 80 + m * 3; shell = 0; env = 10; break;
+      case 'dwarf':     core = 20 + m * 3; shell = 0; env = 0; break;
+      case 'supernova': core = 5000; shell = 1000; env = 500; break;
+      case 'remnant':   core = (state.isBH) ? 0 : 600; shell = 0; env = 0; break;
+    }
+    return { core, shell, env };
+  }
+
+  function getReadiness(temps) {
+    const coreHeReady = temps.core >= IGNITION.He && state.fuelHe > 0 &&
+                        (state.phase === 'shell' || state.phase === 'corehe');
+    const shellHReady = temps.shell >= IGNITION.H && state.fuelH > 0 &&
+                        (state.phase === 'main' || state.phase === 'shell' || state.phase === 'corehe');
+    const coreHReady  = temps.core >= IGNITION.H && state.fuelH > 0 &&
+                        (state.phase === 'protostar');
+    return { coreHeReady, shellHReady, coreHReady };
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  RENDER
+  // ═══════════════════════════════════════════════════════════════
+  function renderStar(temps) {
+    let baseSize = 80 + state.mass * 50;
+    if (state.phase === 'shell')           baseSize = 170 + state.mass * 50;
+    if (state.phase === 'corehe')          baseSize = 190 + state.mass * 50;
+    if (state.phase === 'planetarynebula') baseSize = 190 + state.mass * 45;
+    if (state.phase === 'dwarf')           baseSize = 50;
+    if (state.phase === 'supernova')       baseSize = 40;
+    if (state.phase === 'remnant')         baseSize = 40;
+    baseSize = Math.min(360, Math.max(50, baseSize));
+
+    const shellRatio = (state.phase === 'shell' || state.phase === 'corehe') ? 0.68 : 0.62;
+    const nebula = state.phase === 'planetarynebula';
+    document.body.classList.toggle('neb', nebula);
+    if (nebula && follow) userZoom = nebFollowZoom();   // camera follows the expanding nebula
+    // Envelope is drawn at TRUE scale; the camera zooms out so it fits. Core/shell stay schematic so they remain clickable.
+    const realEnv = ['protostar', 'main', 'shell', 'corehe'].includes(state.phase);
+    const zoom = userZoom;   // screen px per solar radius, set by the player
+    const f = zoom / 65;   // 1 = default zoom (Sun drawn 130 px across)
+    const envSize = realEnv ? Math.min(4000, Math.max(30, 2 * surface().R * zoom)) : nebula ? Math.min(4000, Math.max(40, 2 * nebAU() * 215 * zoom)) : Math.min(4000, Math.max(60, baseSize * f));
+    const glowBase = Math.min(envSize, 500);
+    const coreBase = CORE_BASE[state.phase] || 30;
+    const Rn = ['protostar', 'main', 'shell', 'corehe'].includes(state.phase) ? surface().R : 1;
+    const Denv = nebula ? 176 : Math.min(184, Math.max(70, 100 + 28 * Math.log10(Math.max(0.05, Rn))));   // schematic size: a gentle, log-compressed version of the real radius
+    geom.env = Denv;
+    const coreRatio = Math.min(0.45, Math.max(0.12, (coreBase + state.mass * CORE_MASS_SCALE) / baseSize));
+    const coreSize = Math.max(14, Denv * coreRatio);   // cross-section inset: fixed size, never zooms
+    const shellSize = Math.max(coreSize + 16, Denv * shellRatio);
+    const ringGap = 9;
+    geom.core = coreSize; geom.shell = shellSize;
+    renderOrbits((realEnv || nebula) && orbitsOn, zoom);
+    updateScaleBar(zoom);
+    [['layerFar', 0.05], ['layerMid', 0.1], ['layerNear', 0.18]].forEach(([id, k]) => {
+      document.getElementById(id).style.transform = 'scale(' + Math.min(3, Math.max(0.4, Math.pow(f, k))) + ')';
+    });
+
+    // ── ENVELOPE ──
+    const envColor = surfColor(surface().T);
+    envelopeEl.style.width  = envSize + 'px';
+    envelopeEl.style.height = envSize + 'px';
+
+    if (state.mass < 0.005 || state.phase === 'dwarf' || state.phase === 'supernova' || state.phase === 'remnant') {
+      envelopeEl.style.transition = 'none';
+      envelopeEl.style.setProperty('--env-color', 'transparent');
+      envelopeEl.style.setProperty('--env-glow', 'transparent');
+      envelopeEl.style.background = 'transparent';
+      envelopeEl.style.boxShadow = 'none';
+      envelopeEl.style.filter = 'none';
+      envelopeEl.style.opacity = 0;
+      envelopeEl.style.pointerEvents = 'none';
+    } else if (state.phase === 'planetarynebula') {
+      envelopeEl.style.transition = 'width 1s ease-in-out, height 1s ease-in-out';
+      const d = state.nebulaDispersal;
+      const nebulaAlpha = 0.5 * (1 - 0.8 * d);
+      const nebulaColor = `rgba(120, 220, 200, ${nebulaAlpha.toFixed(3)})`;
+      const nebulaGlow  = `rgba(120, 220, 200, ${(nebulaAlpha * 1.2).toFixed(3)})`;
+      envelopeEl.style.setProperty('--env-color', nebulaColor);
+      envelopeEl.style.setProperty('--env-glow', nebulaGlow);
+      envelopeEl.style.background = `radial-gradient(circle closest-side, transparent 0%, transparent 55%, ${nebulaColor} 78%, ${nebulaColor} 90%, transparent 100%)`;
+      envelopeEl.style.boxShadow = `0 0 ${glowBase * 0.5}px ${glowBase * 0.2}px ${nebulaGlow}`;
+      envelopeEl.style.filter = 'blur(6px)';
+      envelopeEl.style.opacity = 1;
+      envelopeEl.style.pointerEvents = 'auto';
+      envelopeEl.style.cursor = 'pointer';
+    } else {
+      envelopeEl.style.transition = '';
+      envelopeEl.style.setProperty('--env-color', rgbWithAlpha(envColor, 0.55));
+      envelopeEl.style.setProperty('--env-glow', rgbWithAlpha(envColor, 0.35));
+      const solid = 'rgb(' + envColor.match(/\d+/g).slice(0, 3).map(v => Math.round(v * 0.4)).join(',') + ')';   // opaque base: stars must not show through
+      envelopeEl.style.background = `radial-gradient(circle at 50% 50%, ${rgbWithAlpha(envColor, 0.55)} 0%, ${rgbWithAlpha(envColor, 0.55)} 40%, ${rgbWithAlpha(envColor, 0.45)} 62%, ${rgbWithAlpha(envColor, 0.20)} 82%, transparent 100%), radial-gradient(circle closest-side, ${solid} 0%, ${solid} 97%, transparent 100%)`;
+      envelopeEl.style.boxShadow = `0 0 ${glowBase * 0.55}px ${glowBase * 0.2}px ${rgbWithAlpha(envColor, 0.40)}`;
+      envelopeEl.style.filter = 'none';
+      envelopeEl.style.opacity = 1;
+      envelopeEl.style.pointerEvents = 'auto';
+      envelopeEl.style.cursor = 'pointer';
+    }
+
+    // ── SHELL ──
+    const shellVisible = !((state.phase === 'main' && isRD()) || state.phase === 'planetarynebula' || state.phase === 'dwarf' ||
+                           state.phase === 'supernova' || state.phase === 'remnant');
+    if (!shellVisible) {
+      shellEl.style.opacity = 0;
+      shellEl.style.pointerEvents = 'none';
+      shellHitEl.style.pointerEvents = 'none';
+    } else {
+      shellEl.style.opacity = 1;
+      shellEl.style.pointerEvents = 'auto';
+      shellHitEl.style.pointerEvents = 'auto';
+      const shellColor = tempToColor(temps.shell);
+      const shellHi = lighten(shellColor, 0.35);
+      shellEl.style.width  = shellSize + 'px';
+      shellEl.style.height = shellSize + 'px';
+      shellEl.style.setProperty('--shell-color', shellColor);
+      shellEl.style.setProperty('--shell-hi', shellHi);
+      shellEl.style.background = `radial-gradient(circle at 45% 40%, ${shellHi} 0%, ${shellColor} 55%, ${shellColor} 88%, transparent 100%)`;
+      const shellGlow = state.phase === 'shell' ? shellSize * 0.6 : shellSize * 0.3;
+      shellEl.style.boxShadow = `0 0 ${shellGlow}px 2px ${rgbWithAlpha(shellColor, 0.55)}`;
+
+      const hitSize = state.phase === 'shell' ? shellSize + 20 : shellSize;
+      shellHitEl.style.width  = hitSize + 'px';
+      shellHitEl.style.height = hitSize + 'px';
+    }
+
+    // ── ONION LAYERS (oldest stage outermost, newest nearest the core) ──
+    onionLayersEl.innerHTML = '';
+    const P = (state.phase === 'corehe' && state.mass >= THRESHOLDS.supernova) ? Math.min(state.heavyElementPhase, 5) : (state.phase === 'corehe' && sagb()) ? 2 : 0;
+    for (let i = 0; i < P; i++) {
+      const ring = document.createElement('div');
+      ring.className = 'onion-ring';
+      const size = coreSize + (P - i) * ringGap;
+      ring.style.width = ring.style.height = size + 'px';
+      ring.style.borderColor = HEAVY_ELEMENTS[i].color;
+      ring.style.background = HEAVY_ELEMENTS[i].color + '44';
+      ring.style.opacity = 1;
+      onionLayersEl.appendChild(ring);
+    }
+    updateLayerKey(P);
+
+    // ── CORE ──
+    let coreColor = tempToColor(temps.core);
+    if (state.phase === 'planetarynebula') coreColor = '#cfe8ff';
+    else if (state.phase === 'dwarf') coreColor = '#aaddff';
+    else if (state.phase === 'corehe' && state.mass >= THRESHOLDS.supernova) {
+      coreColor = HEAVY_ELEMENTS[Math.min(state.heavyElementPhase, 5)].color;
+    } else if (state.phase === 'corehe' && sagb()) {
+      coreColor = '#7fe0c8';
+    } else if (state.phase === 'remnant') {
+      coreColor = (state.isBH) ? '#000000' : '#ffffff';
+    }
+
+    coreEl.style.width  = coreSize + 'px';
+    coreEl.style.height = coreSize + 'px';
+    
+    if (state.phase === 'remnant' && state.isBH) {
+      // Black hole with accretion ring
+      coreEl.style.background = '#000000';
+      coreEl.style.boxShadow = `0 0 0 4px #ffaa00, 0 0 20px 10px #ff6600, inset 0 0 10px 5px #ffdd88`;
+    } else if (state.phase === 'remnant') {
+      // Neutron star (bright point, smaller ring)
+      coreEl.style.background = `radial-gradient(circle at 50% 50%, #ffffff, #aaddff 60%, #5599ff 100%)`;
+      coreEl.style.boxShadow = `0 0 ${coreSize * 0.8}px 2px #aaddff, 0 0 ${coreSize * 1.5}px 4px #5599ff`;
+    } else {
+      coreEl.style.setProperty('--core-color', coreColor);
+      coreEl.style.setProperty('--core-glow', rgbWithAlpha(coreColor, 0.6));
+      coreEl.style.background = `radial-gradient(circle at 38% 32%, #ffffff 0%, ${coreColor} 50%, ${coreColor} 100%)`;
+      coreEl.style.boxShadow = `0 0 ${coreSize * 0.4}px 2px ${rgbWithAlpha(coreColor, 0.6)}`;
+    }
+
+    coreEl.textContent = state.phase === 'supernova' ? '' : state.phase === 'remnant' ? '⚫' : state.phase === 'dwarf' ? '·' : '';
+    coreEl.style.fontSize = (coreSize * 0.4) + 'px';
+
+    renderExtras(temps, coreSize, shellSize, envSize);
+    // Ready rings
+    const ready = getReadiness(temps);
+    coreReadyRing.style.width  = (coreSize + 18) + 'px';
+    coreReadyRing.style.height = (coreSize + 18) + 'px';
+    coreReadyRing.style.border = '2px solid #fff';
+    coreReadyRing.classList.toggle('on', ready.coreHeReady || ready.coreHReady);
+
+    shellReadyRing.style.width  = (shellSize + 26) + 'px';
+    shellReadyRing.style.height = (shellSize + 26) + 'px';
+    shellReadyRing.style.border = '2px solid #fff';
+    shellReadyRing.classList.toggle('on', ready.shellHReady);
+
+    const burning = (state.phase === 'main' && state.fuelH > 0) ||
+                    (state.phase === 'corehe' && state.fuelHe > 0) ||
+                    (state.phase === 'shell' && state.fuelH > 0);
+    fusionRingEl.style.width  = (baseSize * 0.75) + 'px';
+    fusionRingEl.style.height = (baseSize * 0.75) + 'px';
+    fusionRingEl.style.border = '2px solid #ffd966';
+    fusionRingEl.style.boxShadow = '0 0 16px #ffbb33';
+    // fusion is shown on the burning region itself (see renderExtras)
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  SLOW TRANSITION
+  // ═══════════════════════════════════════════════════════════════
+  let slowTransitionTimer = null;
+  function applySlowTransition() {
+    [envelopeEl, shellEl, coreEl, shellHitEl].forEach(el => el.classList.add('slow-transition'));
+    if (slowTransitionTimer) clearTimeout(slowTransitionTimer);
+    slowTransitionTimer = setTimeout(() => {
+      [envelopeEl, shellEl, coreEl, shellHitEl].forEach(el => el.classList.remove('slow-transition'));
+    }, 4600); // slightly longer than 4.5s
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  UI
+  // ═══════════════════════════════════════════════════════════════
+  function updateUI() {
+    const temps = computeTemperatures();
+
+    statMass.textContent = state.mass.toFixed(2) + ' M☉';
+    const lum = computeLuminosity();
+    statLum.textContent = lum > 0 ? fmt(lum) + ' L☉' : '—';
+    statLum.className = 'val ' + (lum > 100 ? 'warn' : 'good');
+    const sf = surface();
+    statTs.textContent = sf.T > 0 ? (Math.round(sf.T / 100) * 100).toLocaleString() + ' K' : '—';
+    statR.textContent = state.phase === 'planetarynebula' ? 'nebula ' + fmtDist(nebAU()) : sf.R > 0 ? fmt(sf.R) + ' R☉' : '—';
+    trackHR(lum, sf);
+    drawScale();
+
+    if (state.phase === 'shell') fuelHLabel.textContent = 'Shell H';
+    else if (state.phase === 'corehe') fuelHLabel.textContent = 'Shell H';
+    else if (state.phase === 'main' || state.phase === 'protostar') fuelHLabel.textContent = 'Core H';
+    else fuelHLabel.textContent = 'H Fuel';
+
+    if (state.phase === 'cloud' || state.phase === 'dwarf' ||
+        state.phase === 'supernova' || state.phase === 'remnant' ||
+        state.phase === 'planetarynebula') {
+      statFuelH.textContent = '—'; statFuelH.className = 'val dim';
+      statFuelHe.textContent = '—'; statFuelHe.className = 'val dim';
+    } else if (state.phase === 'protostar') {
+      statFuelH.textContent = '100%'; statFuelH.className = 'val good';
+      statFuelHe.textContent = '—'; statFuelHe.className = 'val dim';
+    } else if (state.phase === 'main') {
+      statFuelH.textContent = state.fuelH.toFixed(0) + '%';
+      statFuelH.className = 'val ' + fuelClass(state.fuelH);
+      statFuelHe.textContent = '—'; statFuelHe.className = 'val dim';
+    } else if (state.phase === 'shell') {
+      statFuelH.textContent = state.fuelH.toFixed(0) + '%';
+      statFuelH.className = 'val ' + fuelClass(state.fuelH);
+      statFuelHe.textContent = state.fuelHe.toFixed(0) + '%';
+      statFuelHe.className = 'val ' + fuelClass(state.fuelHe);
+    } else if (state.phase === 'corehe') {
+      if (state.fuelH > 0) {
+        statFuelH.textContent = state.fuelH.toFixed(0) + '%';
+        statFuelH.className = 'val ' + fuelClass(state.fuelH);
+      } else {
+        statFuelH.textContent = '0%'; statFuelH.className = 'val bad';
+      }
+      if (state.mass >= THRESHOLDS.supernova) {
+        statFuelHe.textContent = HEAVY_ELEMENTS[Math.min(state.heavyElementPhase, 5)].name;
+        statFuelHe.className = 'val warn';
+      } else {
+        statFuelHe.textContent = state.fuelHe.toFixed(0) + '%';
+        statFuelHe.className = 'val ' + fuelClass(state.fuelHe);
+      }
+    }
+
+    statAge.textContent = state.age > 0 ? state.age.toExponential(1) + ' yr' : '0 yr';
+
+    tempCore.textContent  = temps.core  > 0 ? temps.core.toFixed(1)  + ' MK' : '—';
+    tempShell.textContent = temps.shell > 0 ? temps.shell.toFixed(1) + ' MK' : '—';
+    const outerT = state.phase === 'planetarynebula' ? 1e4 : surface().T;   // real surface / gas temperature in kelvin
+    tempEnv.textContent   = outerT > 0 && outerT < 2e5 ? (Math.round(outerT / 100) * 100).toLocaleString() + ' K' : '—';
+    swatchCore.style.background  = tempToColor(temps.core);
+    swatchShell.style.background = tempToColor(temps.shell);
+    swatchEnv.style.background   = outerT > 0 ? surfColor(outerT) : 'transparent';
+    document.getElementById('tempShell').previousElementSibling.textContent = state.phase === 'main' ? 'Radiative zone' : 'Shell';
+
+    const ps = PHASE_STYLE[state.phase];
+    phaseName.textContent = ps.label.replace('Red Giant', state.mass >= THRESHOLDS.supernova ? (state.phase === 'shell' && shellP() < 0.3 ? 'Supergiant' : 'Red Supergiant') : (state.phase === 'shell' && shellP() < 0.3 ? 'Subgiant' : 'Red Giant')).replace('Main Sequence', state.phase === 'main' && isRD() ? 'Red Dwarf — Main Sequence' : 'Main Sequence').replace('White Dwarf', state.heDwarf ? 'Helium White Dwarf' : state.onemg ? 'ONeMg White Dwarf' : 'White Dwarf').replace('Neutron Star / Black Hole', state.phase === 'remnant' ? (state.isBH ? 'Black Hole' : 'Neutron Star') : 'Neutron Star / Black Hole');
+    if (state.phase === 'corehe') {
+      if (state.mass >= THRESHOLDS.supernova) phaseName.textContent = 'Red Supergiant — ' + (state.heavyElementPhase >= 5 ? 'Iron core formed' : 'Core ' + HEAVY_ELEMENTS[state.heavyElementPhase].name + ' burning');
+      else if (sagb()) phaseName.textContent = 'Super-AGB Star — Core He Fusion';
+    }
+    phaseDesc.textContent = ps.desc(state);
+
+    renderStar(temps);
+
+    const phaseIndex = PHASES.indexOf(state.phase);
+    timelineSteps.forEach((step, i) => {
+      step.classList.remove('active', 'done');
+      if (i < phaseIndex) step.classList.add('done');
+      if (i === phaseIndex) step.classList.add('active');
+    });
+
+    updateFuseButton(temps);
+  }
+
+  let userZoom = 65, orbitsOn = true, follow = true;
+  const geom = { core: 40, shell: 100, env: 176 };   // px per R☉ (Sun = 130 px across)
+  const hrTrack = [];
+  const ORBITS = [['Sun', 1], ['Mercury', 83.2], ['Earth', 215], ['Jupiter', 1118], ['Neptune', 6450], ['Oort cloud', 1.075e7]];   // radii in R☉
+  const orbitEls = [];
+  function renderOrbits(on, zoom) {
+    if (!orbitEls.length) {
+      const stack = document.getElementById('starStack');
+      ORBITS.forEach(([n]) => {
+        const e = document.createElement('div');
+        e.className = 'orbit' + (n === 'Sun' ? ' sun' : '');
+        e.innerHTML = '<span>' + (n === 'Sun' ? 'Sun (1 R☉)' : n === 'Oort cloud' ? 'Oort cloud (~50,000 AU)' : n + "'s orbit") + '</span>';
+        stack.insertBefore(e, stack.firstChild);
+        orbitEls.push(e);
+      });
+    }
+    ORBITS.forEach(([n, r], i) => {
+      const e = orbitEls[i], rad = r * zoom;
+      e.style.width = e.style.height = Math.min(2 * rad, 30000) + 'px';
+      e.style.opacity = on && rad > 6 && rad < 5000 ? 1 : 0;
+      e.firstChild.style.display = (rad > 30 && rad < 700) ? '' : 'none';
+    });
+  }
+
+  function setZoom(z) { follow = false; userZoom = Math.min(400, Math.max(1e-6, z)); updateUI(); }
+  function nebFollowZoom() { const r = nebAU(), frac = Math.log10(r) / Math.log10(1 + NEB_V * NEB_YR * (NEBULA_CLICKS - 1)); return (35 + 150 * frac) / (r * 215); }
+  function updateScaleBar(zoom) {
+    const lim = 150 / zoom;   // solar radii that fit in 150 px
+    const unit = lim < 100 ? 1 : lim < 215 * 6300 ? 215 : 215 * 63241, name = unit === 1 ? 'R☉' : unit === 215 ? 'AU' : 'ly';
+    const v = lim / unit, k = Math.pow(10, Math.floor(Math.log10(v))), n = [5, 2, 1].map(x => x * k).find(x => x <= v) || k;
+    document.getElementById('scaleLine').style.width = Math.max(4, n * unit * zoom) + 'px';
+    document.getElementById('scaleTxt').textContent = n + ' ' + name;
+  }
+
+  function drawHR() {
+    const cv = document.getElementById('hrCanvas'), c = cv.getContext('2d'), W = 220, H = 170;
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, W, H);
+    const X = T => 14 + (Math.log10(1.5e5) - Math.log10(T)) / (Math.log10(1.5e5) - Math.log10(2500)) * (W - 20);
+    const Y = L => (H - 18) - (Math.log10(L) + 5) / 12 * (H - 24);   // 1e-5 .. 1e7
+    c.save(); c.beginPath(); c.rect(14, 4, W - 18, H - 22); c.clip();
+    c.font = '8px sans-serif'; c.lineWidth = 1;
+    [0.01, 1, 100, 1e4].forEach(r => {    // lines of constant radius: L = R²(T/5772)⁴
+      c.strokeStyle = '#2a3f66'; c.beginPath();
+      c.moveTo(X(1.5e5), Y(r * r * Math.pow(1.5e5 / 5772, 4))); c.lineTo(X(2500), Y(r * r * Math.pow(2500 / 5772, 4))); c.stroke();
+      c.fillStyle = '#4a6a9a'; c.fillText(r + ' R☉', X(9000), Y(r * r * Math.pow(9000 / 5772, 4)) - 3);
+    });
+    c.strokeStyle = '#5b86c8'; c.lineWidth = 3; c.globalAlpha = 0.35; c.beginPath();   // main sequence
+    for (let m = 0.08; m <= 40; m *= 1.15) { const T = msT(m), L = Math.pow(m, 1.6) * Math.pow(T / 5772, 4); m === 0.08 ? c.moveTo(X(T), Y(L)) : c.lineTo(X(T), Y(L)); }
+    c.stroke(); c.globalAlpha = 1; c.lineWidth = 1.5; c.strokeStyle = '#ffd966'; c.beginPath();
+    hrTrack.forEach((q, i) => i ? c.lineTo(X(q.T), Y(q.L)) : c.moveTo(X(q.T), Y(q.L))); c.stroke();
+    const q = hrTrack[hrTrack.length - 1];
+    if (q) { c.fillStyle = '#fff'; c.shadowColor = '#ffd966'; c.shadowBlur = 8; c.beginPath(); c.arc(X(q.T), Y(q.L), 3.5, 0, 7); c.fill(); }
+    c.restore(); c.fillStyle = '#7a9ac0'; c.font = '8px sans-serif';
+    [30000, 10000, 5000, 3000].forEach(T => c.fillText(T / 1000 + 'k', X(T) - 6, H - 8));
+    [1e-4, 1, 1e4].forEach(L => c.fillText(L === 1 ? '1' : '1e' + Math.log10(L), 0, Y(L) + 3));
+    c.fillText('← hotter   Surface T (K)', 60, H - 0); c.fillText('L/L☉ ↑', 16, 10);
+  }
+  function trackHR(lum, sf) {
+    if (sf.T > 0 && sf.T < 2e5 && lum > 0 && lum < 1e8 && state.phase !== 'supernova') {
+      const l = hrTrack[hrTrack.length - 1];
+      if (!l || Math.abs(Math.log10(lum / l.L)) > 0.01 || Math.abs(Math.log10(sf.T / l.T)) > 0.005) hrTrack.push({ T: sf.T, L: lum });
+    }
+    drawHR();
+  }
+
+  const fmt = x => (x >= 0.01 && x < 1e4) ? x.toFixed(x < 10 ? 2 : 0) : x.toExponential(1);
+
+  function surface() {
+    const m = state.mass, sg = m >= THRESHOLDS.supernova;
+    switch (state.phase) {
+      case 'protostar': return { R: 3 * Math.sqrt(m), T: 4000 };
+      case 'main': return { R: Math.pow(m, 0.8), T: msT(m) };
+      case 'shell': {   // subgiant → red giant: radius and temperature move smoothly as the core contracts
+        const p = shellP(), R0 = Math.pow(m, 0.8), T0 = msT(m), R1 = sg ? 40 * m : m >= 8 ? 56 * Math.pow(400 / 56, (m - 8) / 2) : (m <= 2 ? 170 : 170 * Math.pow(2 / m, 0.8)), T1 = sg ? 3500 : 3300;
+        return { R: R0 * Math.pow(R1 / R0, p), T: T0 * Math.pow(T1 / T0, p) };
+      }
+      case 'corehe': return { R: sg ? 40 * m : m >= 8 ? 30 * Math.pow(400 / 30, (m - 8) / 2) : 10 * Math.sqrt(m), T: sg ? 3500 : 4800 };
+      case 'planetarynebula': return { R: 0.1, T: 100000 };
+      case 'dwarf': return { R: 0.012, T: state.wdT || 25000 };
+      case 'supernova': return { R: 1, T: 100000 };
+      case 'remnant': return state.isBH ? { R: 0, T: 0 } : { R: 1.4e-5, T: 1e6 };
+    }
+    return { R: 0, T: 0 };
+  }
+
+  function surfColor(T) {
+    return T < 3500 ? 'rgb(255,106,58)' : T < 5000 ? 'rgb(255,160,74)' : T < 6500 ? 'rgb(255,233,176)' : T < 10000 ? 'rgb(240,244,255)' : 'rgb(168,200,255)';
+  }
+
+  function updateLayerKey(P) {
+    if (P < 1) { layerKey.style.display = 'none'; return; }
+    layerKey.style.display = 'block';
+    const row = (c, t, tp) => `<div class="temp-line"><div class="temp-swatch" style="background:${c}"></div><span class="label">${t}</span><span class="val">${tp}</span></div>`;
+    let h = '<div class="panel-title">Layers (outside → in)</div>' + row('#8caadc', 'H envelope', '');
+    for (let i = 0; i < P; i++) h += row(HEAVY_ELEMENTS[i].color, HEAVY_ELEMENTS[i].name + ' shell', HEAVY_ELEMENTS[i].t);
+    const c = (state.phase === 'corehe' && sagb()) ? { name: 'O–Ne–Mg', color: '#7fe0c8', t: '—' } : HEAVY_ELEMENTS[Math.min(P, 5)];
+    layerKey.innerHTML = h + row(c.color, c.name + ' core', c.t);
+  }
+
+  function trueObjR() {   // true radius (R☉) of the compact object / core at the centre
+    const m = state.mass, p = state.phase, sg = m >= THRESHOLDS.supernova;
+    if (p === 'main') return isRD() ? 0 : 0.2 * surface().R;
+    if (p === 'shell') { const c0 = 0.2 * Math.pow(m, 0.8), c1 = sg ? 0.5 : 0.03; return c0 * Math.pow(c1 / c0, shellP()); }
+    if (p === 'corehe') return sg ? 0.5 : 0.05;
+    if (p === 'planetarynebula') return 0.1;
+    if (p === 'dwarf') return state.heDwarf ? 0.02 : 0.012;
+    if (p === 'remnant') return state.isBH ? 4.2e-6 * m : 1.4e-5;
+    return 0;
+  }
+  function updateSpecBadge() {
+    const t = [], p = state.phase;
+    if ((p === 'main' && isRD()) || (p === 'dwarf' && state.heDwarf)) t.push('red dwarfs');
+    if ((p === 'shell' || p === 'corehe') && state.mass >= THRESHOLDS.heliumMin && state.mass <= THRESHOLDS.heliumFlash) t.push('helium flash');
+    if (viewMode === 'cv') t.push('convection');
+    if (viewMode === 'fusion' && (p === 'main' || p === 'shell') && state.mass >= 1.3 && !isRD()) t.push('CNO cycle');
+    if (sagb() || state.onemg || state.ecsn) t.push('8–10 M☉ stars (ONeMg white dwarfs, electron-capture supernovae)');
+    const b = document.getElementById('specBadge'); b.style.display = t.length ? 'block' : 'none'; b.textContent = '🎓 Beyond the specification: ' + t.join(' · ');
+  }
+  function renderInsetAndMark(p) {
+    updateSpecBadge();
+    const ie = document.getElementById('insetEnv'), star = ['protostar', 'main', 'shell', 'corehe'].includes(p);
+    if (star) {
+      const ec = surfColor(surface().T), solid = 'rgb(' + ec.match(/\d+/g).slice(0, 3).map(v => Math.round(v * 0.4)).join(',') + ')';
+      ie.style.background = `radial-gradient(circle, ${rgbWithAlpha(ec, 0.55)} 0%, ${rgbWithAlpha(ec, 0.25)} 100%), ${solid}`;
+      ie.style.border = '2px solid rgba(140,170,220,.7)';
+    } else if (p === 'planetarynebula') {
+      ie.style.background = 'radial-gradient(circle closest-side, transparent 0%, transparent 55%, rgba(120,220,200,.45) 80%, transparent 100%)';
+      ie.style.border = 'none';
+    }
+    ie.style.width = ie.style.height = geom.env + 'px';
+    ie.style.opacity = (star || p === 'planetarynebula') ? 1 : 0;
+    ie.style.pointerEvents = (star || p === 'planetarynebula') ? 'auto' : 'none';
+    ie.style.cursor = 'pointer';
+    ie.classList.toggle('convective', p === 'main' && isRD());
+    const r = trueObjR(), d = 2 * r * userZoom, mk = document.getElementById('trueMark');
+    const name = p === 'dwarf' ? 'White dwarf' : p === 'remnant' ? (state.isBH ? 'Black hole (event horizon)' : 'Neutron star') : p === 'planetarynebula' ? 'Central star' : p === 'main' ? 'Core' : 'Helium core';
+    const km = r * 696000, size = r >= 0.1 ? r.toFixed(2) + ' R☉' : Math.round(km).toLocaleString() + ' km' + (p === 'dwarf' && !state.heDwarf ? ' (≈ Earth)' : '');
+    mk.className = r > 0 && d < 8 ? 'tiny' : '';
+    mk.style.width = mk.style.height = Math.min(4000, Math.max(8, d)) + 'px';
+    mk.style.opacity = r > 0 ? 1 : 0;
+    const e = document.getElementById('lblMark'), a = 35 * Math.PI / 180, R0 = r > 0 ? Math.max(14, d / 2 + 4) : 0;
+    e.textContent = r > 0 ? (d >= 8 ? name + ' (true scale)' : name + ': radius ≈ ' + size + ' — too small to see') : '';
+    e.style.display = r > 0 ? '' : 'none'; e.className = 'lbl r';
+    e.style.left = Math.cos(a) * R0 + 'px'; e.style.top = Math.sin(a) * R0 + 'px';
+    const cap = { protostar: 'Gather mass, then ignite.', main: isRD() ? 'Fully convective: hydrogen mixes through the whole star.' : 'Hydrogen burns in the core; energy then travels out through the radiative zone (see the Convection view).', shell: 'Hydrogen burns in a thin shell round a contracting helium core.', corehe: massive() ? 'Onion-shell burning: ' + HEAVY_ELEMENTS[stage()].name + ' burns in the core, with the earlier fuels still burning in shells around it.' : sagb() ? 'Helium burns in the core and carbon in a shell round an O–Ne–Mg core.' : 'Helium burns in the core, with hydrogen still burning in a shell.', planetarynebula: 'Central star ≈ 0.1 R☉ at 100,000 K, inside the expanding ejected envelope.' }[p] || '';
+    document.getElementById('insetCap').textContent = (p === 'dwarf' || p === 'remnant') ? 'Real diameters: Sun 1,392,000 km · Earth 12,742 km · ' + name.replace(' (event horizon)', '') + ' ≈ ' + Math.round(2 * km).toLocaleString() + ' km' : cap;
+    applyModeCap(p);
+  }
+
+  function renderExtras(temps, coreSize, shellSize, envSize) {
+    const p = state.phase, end = p === 'dwarf' || p === 'remnant';
+    [shellEl, coreEl, shellHitEl].forEach(e => { e.style.transition = (p === 'supernova' || p === 'planetarynebula') ? 'none' : ''; });
+    if (p === 'supernova') { shellEl.style.opacity = 0; shellHitEl.style.pointerEvents = 'none'; }   // the canvas animation takes over
+    renderInsetAndMark(p);
+    const envOn = envelopeEl.style.opacity === '1', shOn = shellEl.style.opacity === '1';
+    envelopeEl.classList.toggle('noborder', p === 'planetarynebula');
+    envelopeEl.classList.toggle('convective', p === 'main' && isRD());
+    coreEl.style.opacity = (end || p === 'supernova') ? 0 : 1;
+    coreEl.style.pointerEvents = end ? 'none' : 'auto';
+    remnantEl.className = end ? (p === 'dwarf' ? 'wd' : state.isBH ? 'bh' : 'ns') : '';
+    coreEl.classList.toggle('fusing', (p === 'main' && state.fuelH > 0) || (p === 'corehe' && state.fuelHe > 0));
+    shellEl.classList.toggle('fusing', (p === 'shell' || p === 'corehe') && state.fuelH > 0);
+    if (shOn) {   // shell drawn as a ring around the core
+      const sc = tempToColor(temps.shell), inner = Math.min(90, (coreSize / 2 + 4) / (shellSize / 2) * 100);
+      shellEl.style.background = `radial-gradient(circle closest-side, transparent ${inner}%, ${rgbWithAlpha(sc, 0.9)} ${inner + 4}%, ${rgbWithAlpha(sc, 0.8)} 88%, transparent 100%)`;
+    }
+    const lab = (id, R, deg, text) => {
+      const e = document.getElementById(id), a = deg * Math.PI / 180, x = Math.cos(a) * R, y = Math.sin(a) * R;
+      e.textContent = text; e.style.display = text ? '' : 'none';
+      e.className = 'lbl ' + (x < 0 ? 'l' : 'r');
+      e.style.left = x + 'px'; e.style.top = y + 'px';
+    };
+    lab('lblInsEnv', geom.env / 2, -40, envOn ? (p === 'planetarynebula' ? 'Nebula' : (p === 'main' && isRD()) ? 'Convective star' : 'Envelope') : '');
+    lab('lblEnv', envSize / 2, -40, envOn ? (p === 'planetarynebula' ? 'Planetary nebula (true scale)' : (p === 'main' && isRD()) ? 'Fully convective star (true scale)' : 'Envelope (true scale)') : '');
+    lab('lblShell', shellSize / 2, 145, shOn ? ((p === 'shell' || (p === 'corehe' && state.fuelH > 0)) ? 'H-fusing shell' : (p === 'main' ? 'Radiative zone' : 'Shell')) : '');
+    lab('lblCore', end ? 24 : coreSize / 2, 35, end ? (p === 'dwarf' ? 'White dwarf' : state.isBH ? 'Black hole' : 'Neutron star') : p === 'supernova' ? '' : (p === 'planetarynebula' ? 'Central star' : 'Core'));
+  }
+
+  function fuelClass(f) { return f < 20 ? 'bad' : f < 50 ? 'warn' : 'good'; }
+
+  function computeLuminosity() {
+    if (state.mass < 0.01 || state.phase === 'cloud') return 0;
+    if (state.phase === 'supernova') return 1e9;
+    const s = surface();
+    return s.R * s.R * Math.pow(s.T / 5772, 4);   // Stefan–Boltzmann, solar units
+  }
+
+  function updateFuseButton(temps) {
+    const ready = getReadiness(temps);
+    let label = '⚛️ FUSE', enabled = false;
+
+    if (state.gameOver) { label = '⚛️ ENDED'; enabled = false; }
+    else if (state.phase === 'cloud') { label = '⚛️ GATHER MASS'; enabled = false; }
+    else if (state.phase === 'protostar') {
+      if (state.mass >= THRESHOLDS.main && ready.coreHReady) { label = '⚛️ IGNITE H FUSION'; enabled = true; }
+      else if (state.mass < THRESHOLDS.main) { label = `⚛️ NEED ${THRESHOLDS.main} M☉`; enabled = false; }
+      else { label = '⚛️ CORE TOO COOL'; enabled = false; }
+    } else if (state.phase === 'main') { label = isRD() ? '⚛️ BURN H (WHOLE STAR)' : '⚛️ BURN H (CORE)'; enabled = state.fuelH > 0; }
+    else if (state.phase === 'shell') {
+      if (ready.coreHeReady) {
+        label = (state.mass <= THRESHOLDS.heliumFlash) ? '⚛️ TRIGGER He FLASH!' : '⚛️ IGNITE He (SMOOTH)';
+        enabled = true;
+      } else if (state.fuelH > 0) {
+        label = '⚛️ BURN SHELL H'; enabled = true;
+      } else {
+        label = `⚛️ CONTRACT CORE (${temps.core.toFixed(0)}/${IGNITION.He} MK)`;
+        enabled = true;
+      }
+    } else if (state.phase === 'corehe') { 
+      if (state.mass >= THRESHOLDS.supernova) {
+        label = state.heavyElementPhase >= 5 ? '⚛️ IRON CORE — COLLAPSING' : '⚛️ BURN ' + HEAVY_ELEMENTS[state.heavyElementPhase].name.toUpperCase();
+      } else {
+        label = '⚛️ BURN He (CORE)';
+      }
+      enabled = state.fuelHe > 0; 
+    }
+    else if (state.phase === 'planetarynebula') {
+      label = `⚛️ CLICK NEBULA (${state.nebulaClicksLeft} left)`;
+      enabled = false;
+    }
+    else { label = '⚛️ NO FUSION'; enabled = false; }
+
+    fuseBtn.textContent = label;
+    fuseBtn.disabled = !enabled;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  MOLECULES
+  // ═══════════════════════════════════════════════════════════════
+  let spawnTimer = null;
+
+  function spawnMolecule() {
+    if (state.phase !== 'cloud' && state.phase !== 'protostar') return;
+    if (document.querySelectorAll('.molecule').length >= MAX_MOLECULES) return;
+    const m = document.createElement('div');
+    m.className = 'molecule'; m.textContent = 'H₂';
+    const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+    let x, y, tries = 0;
+    do {
+      const sm = Math.min(290, window.innerWidth * 0.22);   // keep clear of the side panels and the big star view
+      x = sm + Math.random() * (window.innerWidth - 2 * sm);
+      y = 110 + Math.random() * (window.innerHeight - 350);
+      tries++;
+    } while (Math.abs(x - cx) < 225 && Math.abs(y - cy) < 215 && tries < 40);
+    m.style.left = x + 'px'; m.style.top = y + 'px';
+    m.style.animationDelay = (Math.random() * 3) + 's';
+    m.style.animationDuration = (4 + Math.random() * 4) + 's';
+    m.addEventListener('click', (e) => { e.stopPropagation(); collectMolecule(m, x, y); });
+    gameEl.appendChild(m);
+  }
+
+  function collectMolecule(el, x, y) {
+    if (state.gameOver) return;
+    if (state.phase !== 'cloud' && state.phase !== 'protostar') return;
+    el.classList.add('pop');
+    setTimeout(() => el.remove(), 350);
+    state.mass += MOLECULE_MASS;
+    const ft = document.createElement('div');
+    ft.className = 'float-text';
+    ft.textContent = '+' + MOLECULE_MASS.toFixed(2) + ' M☉';
+    ft.style.left = x + 'px'; ft.style.top = y + 'px';
+    gameEl.appendChild(ft);
+    setTimeout(() => ft.remove(), 800);
+    pulseRegion(coreEl);
+    updateUI();
+    checkPhaseTransition();
+    if (state.phase === 'cloud') setMessage(`Collected H₂! Mass: ${state.mass.toFixed(2)} M☉ — keep gathering.`, 'info');
+    else setMessage(`Protostar growing: ${state.mass.toFixed(2)} M☉. Core heating…`, 'info');
+  }
+
+  function pulseRegion(el) {
+    burstFusion();
+    el.classList.remove('pulse');
+    void el.offsetWidth;
+    el.classList.add('pulse');
+  }
+
+  function contractPulse(el) {
+    el.classList.remove('contract-pulse');
+    void el.offsetWidth;
+    el.classList.add('contract-pulse');
+    setTimeout(() => el.classList.remove('contract-pulse'), 400);
+  }
+
+  function startSpawning() {
+    if (spawnTimer) clearInterval(spawnTimer);
+    spawnTimer = setInterval(spawnMolecule, SPAWN_INTERVAL);
+    for (let i = 0; i < 6; i++) setTimeout(spawnMolecule, i * 200);
+  }
+
+  function stopSpawning() {
+    if (spawnTimer) { clearInterval(spawnTimer); spawnTimer = null; }
+    document.querySelectorAll('.molecule').forEach(m => m.remove());
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  PHASE TRANSITIONS
+  // ═══════════════════════════════════════════════════════════════
+  function checkPhaseTransition() {
+    if (state.gameOver) return;
+    if (state.phase === 'cloud' && state.mass >= THRESHOLDS.protostar) {
+      state.phase = 'protostar';
+      setMessage('🌑 Protostar formed! Contraction heats the core. Add mass until the core is hot enough, then FUSE.', 'success');
+      updateUI();
+    }
+  }
+
+  function enterMainSequence() {
+    state.phase = 'main';
+    stopSpawning();   // H₂ bubbles vanish once fusion starts
+    applySlowTransition();
+    setMessage(isRD() ? '🔴 Red dwarf (beyond the specification)! Fully convective: the whole star mixes, so ALL its hydrogen will fuse — click anywhere. Helium will never ignite.' : '☀️ Hydrogen fusion ignited! Main sequence. Click the CORE to burn H.', 'success');
+    updateUI();
+  }
+
+  function enterShellPhase() {
+    state.phase = 'shell';
+    state.fuelH = 100;
+    const msCoreTemp = 10 + 22 * Math.log10(1 + state.mass);
+    state.shellCoreHeat = Math.max(msCoreTemp, 12);
+    state.shellStart = state.shellCoreHeat;
+    applySlowTransition();
+    setMessage(`🔴 Core hydrogen exhausted! Shell H fusion begins and the star starts to swell towards a ${state.mass >= THRESHOLDS.supernova ? 'red supergiant' : 'red giant'}. Core at ${state.shellCoreHeat.toFixed(0)} MK. Click the SHELL to burn H (this contracts and heats the core), OR click the CORE to contract and heat it directly.`, 'success');
+    updateUI();
+  }
+
+  function triggerHeliumIgnition() {
+    const isFlash = state.mass <= THRESHOLDS.heliumFlash;
+    state.phase = 'corehe';
+    state.heavyElementPhase = 0;
+    if (state.mass >= THRESHOLDS.supernova) {
+      state.fuelHe = 100; 
+    }
+    applySlowTransition();
+    if (isFlash) {
+      setMessage('💫 HELIUM FLASH (beyond the specification)! The degenerate core ignites explosively, but the energy is absorbed by the envelope — nothing is seen from outside. Core is now stable.', 'success');
+    } else {
+      setMessage('🔥 Helium ignition — smooth and gradual (non-degenerate core). No flash. Core is stable.', 'success');
+    }
+    updateUI();
+  }
+
+  function enterPlanetaryNebula() {
+    follow = true;   // the camera follows the nebula even if the player zoomed earlier
+    state.initMass = state.mass;
+    state.onemg = state.initMass >= THRESHOLDS.ecsn;   // super-AGB: carbon burned, leaving an oxygen–neon–magnesium core
+    state.mass = Math.min(1.35, 0.394 + 0.109 * state.initMass);
+    const ejected = state.initMass - state.mass;
+    state.phase = 'planetarynebula';
+    state.nebulaClicksLeft = NEBULA_CLICKS;
+    state.nebulaDispersal = 0;
+    applySlowTransition();
+    setMessage(`💨 ${ejected.toFixed(1)} M☉ of envelope ejected as a planetary nebula; the exposed core (${state.mass.toFixed(2)} M☉) lights it up${state.onemg ? ' (an O–Ne–Mg core)' : ''}. Click the NEBULA (the outer halo) to disperse it: ${NEBULA_CLICKS} clicks.`, 'success');
+    updateUI();
+  }
+
+  let wdTimer = 0;
+  function stopWD() { clearInterval(wdTimer); }
+  function startWDCool() {   // fast-forward ~13 billion years of cooling: T ∝ t^-0.25, along the constant-radius line on the HR diagram
+    stopWD();
+    const age0 = state.age, t0 = performance.now(), T0 = 25000, tS = 1e7, tE = 1.3e10;
+    state.wdT = T0;
+    wdTimer = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 12000), t = tS * Math.pow(tE / tS, k);
+      state.wdT = T0 * Math.pow(tS / t, 0.25);
+      state.age = age0 + t;
+      updateUI();
+      if (k >= 1) {
+        stopWD();
+        if (state.phase === 'dwarf') setMessage('🧊 After billions of years the white dwarf has cooled from ~25,000 K to ~4,000 K, fading along a line of constant radius on the HR diagram. A cold black dwarf would take longer than the universe has existed.' + (state.age > 1.38e10 ? ' (This is the far future.)' : '') + ' Press RESTART.', 'info');
+      }
+    }, 120);
+  }
+
+  function enterHeDwarf() {
+    state.heDwarf = true;
+    state.phase = 'dwarf'; startWDCool(); state.gameOver = true;
+    stopSpawning(); applySlowTransition();
+    setMessage(`⚪ Helium white dwarf of ${state.mass.toFixed(2)} M☉: all the hydrogen fused to helium, and the star never got hot enough to fuse helium. That takes trillions of years, so none have formed from single stars yet (the few that exist came from binaries). Press RESTART.`, 'info');
+    updateUI();
+  }
+
+  function enterDwarf() {
+    state.phase = 'dwarf'; startWDCool();
+    state.gameOver = true;
+    stopSpawning();
+    applySlowTransition();
+    setMessage(`⚪ ${state.onemg ? 'Oxygen–neon–magnesium white dwarf' : 'White dwarf'} of ${state.mass.toFixed(2)} M☉ — below the Chandrasekhar limit (1.4 M☉), held up by electron degeneracy pressure. Press RESTART to build a new star.`, 'info');
+    updateUI();
+  }
+
+  let snRaf = 0;
+  function stopSN() {
+    cancelAnimationFrame(snRaf);
+    const cv = document.getElementById('snCanvas');
+    cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  }
+  function playSupernova() {
+    stopSN();
+    const cv = document.getElementById('snCanvas'), W = cv.width = innerWidth, H = cv.height = innerHeight;
+    const c = cv.getContext('2d'), cx = W / 2, cy = H / 2;
+    const layers = ['#ff8a6a', '#ffdd66', '#cccccc', '#ff66cc', '#99ccff', '#ffff99'];   // H envelope, He, C, Ne, O, Si (outside → in)
+    const rings = [150, 125, 100, 78, 58, 40];
+    const parts = Array.from({ length: 280 }, () => ({ a: Math.random() * 6.283, v: 80 + Math.random() * 380, r: 1 + Math.random() * 2.2, col: layers[Math.floor(Math.random() * layers.length)] }));
+    const t0 = performance.now();
+    const glow = (r, col, al) => { const g = c.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, col.replace('A', al)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill(); };
+    (function frame(now) {
+      const t = (now - t0) / 1000;
+      c.clearRect(0, 0, W, H);
+      if (t < 1.2) {                                   // 1. collapse: layers fall inwards onto a bright point
+        const e = Math.pow(Math.min(1, t / 1.1), 2);
+        rings.forEach((r, i) => { c.strokeStyle = layers[i]; c.globalAlpha = 0.85; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r * (1 - e) + 2, 0, 7); c.stroke(); });
+        c.globalAlpha = 1; glow(14 + e * 40, 'rgba(180,210,255,A)', 0.9);
+      }
+      if (t > 1.1 && t < 1.6) glow(30 + (t - 1.1) * 500, 'rgba(255,245,220,A)', 1 - (t - 1.1) / 0.5);   // 2. bounce: brief local flash (no full-screen strobe)
+      if (t > 1.2) {                                   // 3. explosion: glow, shockwave, scattered layers
+        const te = t - 1.2, fade = Math.max(0, 1 - te / 3.2);
+        glow(60 + 320 * (1 - Math.exp(-te * 1.2)), 'rgba(255,150,70,A)', 0.55 * fade);
+        c.strokeStyle = 'rgba(255,235,190,' + (0.8 * fade) + ')'; c.lineWidth = 3 * fade + 0.5;
+        c.beginPath(); c.arc(cx, cy, 900 * (1 - Math.exp(-te * 0.9)), 0, 7); c.stroke();
+        parts.forEach(q => { const d = q.v * (1 - Math.exp(-te * 0.8)) / 0.8; c.globalAlpha = fade; c.fillStyle = q.col; c.beginPath(); c.arc(cx + Math.cos(q.a) * d, cy + Math.sin(q.a) * d, q.r, 0, 7); c.fill(); });
+        c.globalAlpha = 1;
+      }
+      if (t < 4.5) snRaf = requestAnimationFrame(frame); else c.clearRect(0, 0, W, H);
+    })(t0);
+  }
+
+  function triggerSupernova() {
+    const ec = isEC(); state.ecsn = ec;
+    state.initMass = state.mass;
+    state.isBH = coreMass(state.mass) > 3;
+    state.phase = 'supernova';
+    stopSpawning();
+    playSupernova();
+    setMessage(ec ? '⬇️ Electron-capture collapse! Nuclei capture the electrons (²⁰Ne + e⁻ → ²⁰F + νₑ), degeneracy pressure vanishes and the core collapses.' : '⬇️ Core collapse! Iron cannot release energy by fusion, so the core collapses in under a second.', 'danger');
+    setTimeout(() => { if (state.phase === 'supernova') setMessage(ec ? '💥 A weak electron-capture supernova: very little iron is made, and about 99% of the energy still escapes as neutrinos. The core becomes a neutron star of about 1.3 M☉.' : `💥 Supernova! The rebound launches a shockwave. About 99% of the energy escapes as neutrinos, and the layers scatter heavy elements into space. The collapsed core is ${coreMass(state.initMass).toFixed(1)} M☉.`, 'danger'); }, 1300);
+    updateUI();
+    setTimeout(() => {
+      if (state.phase === 'supernova') {
+        state.phase = 'remnant';
+        state.mass = coreMass(state.initMass);
+        state.gameOver = true;
+        applySlowTransition();
+        setMessage(`⚫ ${state.isBH ? 'Black hole' : 'Neutron star'}: the remnant core of ${state.mass.toFixed(1)} M☉ is ${state.isBH ? 'above' : 'below'} the ~3 M☉ limit for a neutron star (progenitor ${state.initMass.toFixed(0)} M☉). Press RESTART to build a new star!`, 'info');
+        updateUI();
+      }
+    }, 4200);
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  NEBULA DISPERSAL
+  // ═══════════════════════════════════════════════════════════════
+  function disperseNebulaClick() {
+    if (state.phase !== 'planetarynebula') return;
+    state.nebulaClicksLeft -= 1;
+    state.age += NEB_YR;
+    state.nebulaDispersal = (NEBULA_CLICKS - state.nebulaClicksLeft) / NEBULA_CLICKS;
+
+    if (state.nebulaClicksLeft <= 0) {
+      enterDwarf();
+    } else {
+      setMessage(`💨 Nebula age ${((NEBULA_CLICKS - state.nebulaClicksLeft) * NEB_YR).toLocaleString()} years: radius ${fmtDist(nebAU())}, expanding at ~20 km/s (distance = speed × time). ${state.nebulaClicksLeft} click${state.nebulaClicksLeft === 1 ? '' : 's'} left.`, 'info');
+      updateUI();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  FUSION
+  // ═══════════════════════════════════════════════════════════════
+  function doFusion(fromRegion) {
+    if (state.gameOver) return;
+    const temps = computeTemperatures();
+    const ready = getReadiness(temps);
+
+    if (state.phase === 'protostar') {
+      if (fromRegion !== 'core' && fromRegion !== 'button') return;
+      if (state.mass < THRESHOLDS.main) {
+        setMessage(`Below ${THRESHOLDS.main} M☉ the core never gets hot enough for hydrogen fusion (a brown dwarf). Current: ${state.mass.toFixed(2)} M☉ — add mass!`, 'warn');
+        return;
+      }
+      if (!ready.coreHReady) {
+        setMessage(`Core too cool for H fusion. Needs ${IGNITION.H} MK — currently ${temps.core.toFixed(1)} MK. Add mass!`, 'warn');
+        return;
+      }
+      enterMainSequence();
+      return;
+    }
+
+    if (state.phase === 'main') {
+      if (fromRegion === 'shell' && !isRD()) {
+        setMessage(SHELL_REASON.main(temps), 'warn');
+        return;
+      }
+      if (state.fuelH <= 0) { setMessage('No H fuel left!', 'warn'); return; }
+      const burn = isRD() ? 4 : 2 + state.mass * 1.2;
+      state.fuelH = Math.max(0, state.fuelH - burn);
+      state.age += burn / 100 * msLife() * (isRD() ? 3 : 1);
+      pulseRegion(coreEl);
+      if (state.fuelH <= 0) (isRD() ? enterHeDwarf() : enterShellPhase());
+      else setMessage(`⚛️ Core H fusion. H fuel: ${state.fuelH.toFixed(0)}%`, 'info');
+      updateUI();
+      return;
+    }
+
+    if (state.phase === 'shell') {
+      const heatPerClick = 2 + state.mass * 1.5;
+
+      if (ready.coreHeReady && (fromRegion === 'core' || fromRegion === 'button')) {
+        triggerHeliumIgnition();
+        return;
+      }
+
+      if (fromRegion === 'core') {
+        if (ready.coreHeReady) { triggerHeliumIgnition(); return; }
+        state.shellCoreHeat = Math.min(110, state.shellCoreHeat + heatPerClick);
+        contractPulse(coreEl);
+        if (state.shellCoreHeat >= IGNITION.He) triggerHeliumIgnition();
+        else {
+          setMessage(`🔻 Core contracting and heating — ${state.shellCoreHeat.toFixed(0)}/${IGNITION.He} MK (+${heatPerClick.toFixed(1)})`, 'info');
+          updateUI();
+        }
+        return;
+      }
+
+      if (fromRegion === 'shell' || fromRegion === 'button') {
+        if (state.fuelH > 0) {
+          const burn = 4 + state.mass * 1.5;
+          state.fuelH = Math.max(0, state.fuelH - burn);
+          state.age += burn / 100 * 0.1 * msLife();
+          state.shellCoreHeat = Math.min(110, state.shellCoreHeat + heatPerClick);
+          pulseRegion(shellEl);
+          contractPulse(coreEl);
+          if (ready.coreHeReady) { triggerHeliumIgnition(); return; }
+          if (state.fuelH <= 0) {
+            setMessage(`Shell H exhausted! Core at ${state.shellCoreHeat.toFixed(0)}/${IGNITION.He} MK. Click the CORE to contract and heat it to ignition.`, 'warn');
+          } else {
+            setMessage(`🔥 Shell H fusion — core contracts & heats. H: ${state.fuelH.toFixed(0)}% — Core: ${state.shellCoreHeat.toFixed(0)}/${IGNITION.He} MK (+${heatPerClick.toFixed(1)})`, 'info');
+          }
+          updateUI();
+        } else {
+          if (fromRegion === 'shell') {
+            setMessage(`Shell H exhausted — click the CORE to contract and heat it (${state.shellCoreHeat.toFixed(0)}/${IGNITION.He} MK).`, 'warn');
+          } else {
+            state.shellCoreHeat = Math.min(110, state.shellCoreHeat + heatPerClick);
+            contractPulse(coreEl);
+            if (state.shellCoreHeat >= IGNITION.He) triggerHeliumIgnition();
+            else {
+              setMessage(`🔻 Core contracting and heating — ${state.shellCoreHeat.toFixed(0)}/${IGNITION.He} MK (+${heatPerClick.toFixed(1)})`, 'info');
+              updateUI();
+            }
+          }
+        }
+        return;
+      }
+    }
+
+    if (state.phase === 'corehe') {
+      if (fromRegion === 'shell') {
+        if (state.fuelH > 0) {
+          const burn = 4 + state.mass * 1.5;
+          state.fuelH = Math.max(0, state.fuelH - burn);
+          state.age += burn / 100 * 0.005 * msLife();
+          pulseRegion(shellEl);
+          if (state.fuelH <= 0) {
+            setMessage(`Shell H exhausted — the shell is now quiet. Core fusion continues. Click the CORE.`, 'warn');
+          } else {
+            setMessage(`🔥 Shell H fusion continues alongside core. Shell H: ${state.fuelH.toFixed(0)}%`, 'info');
+          }
+          updateUI();
+        } else {
+          setMessage(SHELL_REASON.corehe(temps), 'warn');
+        }
+        return;
+      }
+      if (fromRegion === 'core' || fromRegion === 'button') {
+        if (state.fuelHe <= 0) { setMessage('No fuel left!', 'warn'); return; }
+        
+        if (state.mass >= THRESHOLDS.supernova) {
+          if (state.heavyElementPhase >= 6) return;
+          
+          const burn = 100 / HEAVY_ELEMENTS.length + 1e-6;
+          state.fuelHe = Math.max(0, state.fuelHe - burn);
+          state.age += [5e5, 600, 1, 0.5, 0.003, 0][Math.min(state.heavyElementPhase, 5)];
+          pulseRegion(coreEl);
+          
+          const el = HEAVY_ELEMENTS[state.heavyElementPhase];
+          state.heavyElementPhase++;
+          
+          if (state.fuelHe <= 0) {
+            setMessage(`☢️ IRON CORE FORMED! Fusion stops. Core collapse is imminent.`, 'danger');
+            updateUI();
+            setTimeout(() => triggerSupernova(), 800);
+          } else {
+            setMessage(`💥 Onion-shell fusion: burning ${el.name}. Layer added to the core.`, 'info');
+            updateUI();
+          }
+        } else {
+          const burn = 4 + state.mass * 2;
+          state.fuelHe = Math.max(0, state.fuelHe - burn);
+          state.age += burn / 100 * 0.01 * msLife();
+          pulseRegion(coreEl);
+          if (state.fuelHe <= 0) {
+            if (isEC()) { setMessage('⚡ The O–Ne–Mg core has reached about 1.38 M☉, the Chandrasekhar limit. Electrons are being captured by ²⁴Mg and ²⁰Ne, so degeneracy pressure is failing. Collapse is imminent.', 'danger'); updateUI(); setTimeout(() => triggerSupernova(), 1500); return; }
+            enterPlanetaryNebula();
+          } else {
+            setMessage(`🔥 Core stable — He fusion balances gravity. He fuel: ${state.fuelHe.toFixed(0)}%`, 'info');
+          }
+          updateUI();
+        }
+        return;
+      }
+    }
+
+    if (state.phase === 'planetarynebula') {
+      if (fromRegion === 'core') {
+        const t = computeTemperatures();
+        setMessage(`White dwarf core at ${t.core.toFixed(0)} MK — no fusion possible. Click the outer NEBULA (the faint teal halo) to disperse it. ${state.nebulaClicksLeft} clicks remaining.`, 'info');
+      } else if (fromRegion === 'button') {
+        setMessage(`Click the NEBULA (the faint teal halo) directly to disperse it — not this button. ${state.nebulaClicksLeft} clicks remaining.`, 'info');
+      }
+    }
+  }
+
+  function setMessage(text, type = 'info') {
+    messageBar.textContent = text;
+    messageBar.className = 'panel ' + type;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  CLICK HANDLERS
+  // ═══════════════════════════════════════════════════════════════
+  coreEl.addEventListener('click', (e) => { e.stopPropagation(); doFusion('core'); });
+
+  shellEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.phase === 'shell' || state.phase === 'corehe') doFusion('shell');
+    else {
+      const reason = SHELL_REASON[state.phase];
+      if (reason) setMessage(reason(computeTemperatures()), 'warn');
+      else setMessage('No fusion in this phase.', 'warn');
+    }
+  });
+
+  shellHitEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.phase === 'shell' || state.phase === 'corehe') doFusion('shell');
+    else {
+      const reason = SHELL_REASON[state.phase];
+      if (reason) setMessage(reason(computeTemperatures()), 'warn');
+    }
+  });
+
+  envelopeEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.phase === 'planetarynebula') {
+      disperseNebulaClick();
+    } else if (state.phase === 'main' && isRD()) {
+      doFusion('core');
+    } else {
+      const temps = computeTemperatures();
+      setMessage(`Envelope: about ${(Math.round(surface().T / 100) * 100).toLocaleString()} K — far too cool for fusion.`, 'info');
+    }
+  });
+
+  fuseBtn.addEventListener('click', () => doFusion('button'));
+  resetBtn.addEventListener('click', restartGame);
+
+  // ═══════════════════════════════════════════════════════════════
+  //  DEBUG CHEATS
+  // ═══════════════════════════════════════════════════════════════
+  document.querySelectorAll('.dbg-btn[data-mass]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state.gameOver) { setMessage('Star has ended. Press RESTART first.', 'warn'); return; }
+      const add = parseFloat(btn.dataset.mass);
+      if (!isFinite(add)) return;
+      if (state.phase !== 'cloud' && state.phase !== 'protostar') {
+        setMessage(`Can only add mass during cloud/protostar (currently ${PHASE_STYLE[state.phase].label}).`, 'warn');
+        return;
+      }
+      state.mass += add;
+      const ft = document.createElement('div');
+      ft.className = 'float-text';
+      ft.textContent = '+' + add.toFixed(2) + ' M☉ (cheat)';
+      ft.style.left = (window.innerWidth / 2) + 'px';
+      ft.style.top  = (window.innerHeight / 2 - 60) + 'px';
+      ft.style.color = '#ffaa66';
+      gameEl.appendChild(ft);
+      setTimeout(() => ft.remove(), 800);
+      pulseRegion(coreEl);
+      updateUI();
+      checkPhaseTransition();
+      setMessage(`⚙️ Cheat: +${add.toFixed(2)} M☉ → ${state.mass.toFixed(2)} M☉`, 'info');
+    });
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  //  RESTART
+  // ═══════════════════════════════════════════════════════════════
+  function restartGame() {
+    stopSpawning();
+    state = {
+      mass: 0, phase: 'cloud', fuelH: 100, fuelHe: 100, age: 0, gameOver: false,
+      shellCoreHeat: 20,
+      nebulaClicksLeft: NEBULA_CLICKS, nebulaDispersal: 0, heavyElementPhase: 0
+    };
+    document.querySelectorAll('.molecule, .float-text').forEach(el => el.remove());
+    flashEl.classList.remove('go');
+    coreReadyRing.classList.remove('on');
+    shellReadyRing.classList.remove('on');
+    fusionRingEl.classList.remove('on');
+    onionLayersEl.innerHTML = '';
+    hrTrack.length = 0;
+    stopSN(); stopWD();
+    userZoom = 65; follow = true;
+    shockEl.classList.remove('go');
+    [envelopeEl, shellEl, coreEl, shellHitEl].forEach(el => el.classList.remove('slow-transition', 'contract-pulse'));
+    setMessage('Click the blue H₂ molecules floating around to start building your star!', 'info');
+    updateUI();
+    startSpawning();
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  BOOT
+  // ═══════════════════════════════════════════════════════════════
+  [['tempCore', coreEl, coreEl], ['tempShell', shellEl, shellHitEl], ['tempEnv', envelopeEl, envelopeEl]].forEach(([id, el, hov]) => {
+    const row = document.getElementById(id).parentElement;
+    const on = () => { row.classList.add('hl'); el.classList.add('hl'); }, off = () => { row.classList.remove('hl'); el.classList.remove('hl'); };
+    row.addEventListener('mouseenter', on); row.addEventListener('mouseleave', off);
+    hov.addEventListener('mouseenter', on); hov.addEventListener('mouseleave', off);
+  });
+  document.body.classList.add('labels');
+  document.getElementById('lblBtn').addEventListener('click', () => document.body.classList.toggle('labels'));
+  
+  document.getElementById('zIn').onclick = () => setZoom(userZoom * 1.5);
+  document.getElementById('zOut').onclick = () => setZoom(userZoom / 1.5);
+  document.getElementById('zFit').onclick = () => { if (state.phase === 'planetarynebula') { follow = true; updateUI(); return; } const r = surface().R; setZoom(r > 0 ? Math.min(65, 260 / (2 * r)) : 65); };
+  document.getElementById('zOrb').onclick = () => { orbitsOn = !orbitsOn; updateUI(); };
+  document.addEventListener('wheel', e => { if (!document.body.classList.contains('truefull')) return; e.preventDefault(); setZoom(userZoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+
+  // ───── small true-scale window (log radius) ─────
+  const curAU = () => { const p = state.phase; return p === 'planetarynebula' ? nebAU() : ['protostar', 'main', 'shell', 'corehe'].includes(p) ? surface().R / 215 : 0; };
+  function paintScale(cur, ghost) {
+    const c = document.getElementById('scaleCv').getContext('2d'), cx = 104, cy = 98, lo = Math.log10(0.002), hi = 5;
+    const rad = au => au <= 0 ? 0 : Math.max(0, Math.min(94, (Math.log10(au) - lo) / (hi - lo) * 94));
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 208, 196); c.font = '8px sans-serif'; c.lineWidth = 1;
+    const p = state.phase, tgt = curAU();
+    [['Mercury', 0.39], ['Earth', 1], ['Jupiter', 5.2], ['Neptune', 30], ['Oort cloud', 5e4]].forEach(([n, au]) => {
+      c.setLineDash([3, 3]); c.strokeStyle = 'rgba(160,190,240,.4)'; c.beginPath(); c.arc(cx, cy, rad(au), 0, 7); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#8fa8d0'; c.fillText(n, cx + rad(au) * 0.71 + 2, cy - rad(au) * 0.71 + 3);
+    });
+    if (ghost > cur * 1.05 + 1e-9) { c.setLineDash([2, 2]); c.strokeStyle = 'rgba(255,200,120,.8)'; c.beginPath(); c.arc(cx, cy, rad(ghost), 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,200,120,.95)'; c.fillText('largest size reached', cx - 36, cy + rad(ghost) + 9); }
+    if (cur > 0) {
+      if (p === 'planetarynebula') { c.strokeStyle = 'rgba(120,220,200,.85)'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, rad(cur), 0, 7); c.stroke(); c.lineWidth = 1; }
+      else { c.fillStyle = surfColor(surface().T); c.beginPath(); c.arc(cx, cy, Math.max(2, rad(cur)), 0, 7); c.fill(); }
+    }
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 1.6, 0, 7); c.fill(); c.fillStyle = '#9fb8e0'; c.fillText('log scale', 4, 10);
+    const r = trueObjR(), km = Math.round(r * 696000).toLocaleString();
+    document.getElementById('scaleCap').textContent = tgt > 0 ? (p === 'planetarynebula' ? 'Nebula radius ' + fmtDist(tgt) : 'Star radius ' + fmt(surface().R) + ' R☉ (' + tgt.toFixed(2) + ' AU)') : r > 0 ? 'Radius ≈ ' + km + ' km — far too small for this scale (the dot)' : '';
+  }
+  let scRaf = 0; const sc = {};
+  function drawScale() {   // sets targets; the window eases towards them so changes in size are slow and easy to follow
+    const cur = curAU(); if (state.phase !== 'protostar') state.rMaxAU = Math.max(state.rMaxAU || 0, cur);
+    sc.tl = cur > 0 ? Math.log10(cur) : null; sc.tg = state.rMaxAU > 0 ? Math.log10(state.rMaxAU) : null;
+    if (!scRaf) scRaf = requestAnimationFrame(scStep);
+  }
+  function scStep() {
+    let moving = false;
+    [['l', 'tl'], ['g', 'tg']].forEach(([k, t]) => {
+      if (sc[t] == null) { sc[k] = null; return; }
+      if (sc[k] == null) sc[k] = sc[t];
+      const d = sc[t] - sc[k];
+      if (Math.abs(d) > 0.003) { sc[k] += d * 0.025; moving = true; } else sc[k] = sc[t];
+    });
+    paintScale(sc.l == null ? 0 : Math.pow(10, sc.l), sc.g == null ? 0 : Math.pow(10, sc.g));
+    scRaf = moving ? requestAnimationFrame(scStep) : 0;
+  }
+  document.getElementById('scalePanel').addEventListener('click', () => { document.body.classList.add('truefull'); updateUI(); });
+  document.getElementById('toSchem').addEventListener('click', () => { document.body.classList.remove('truefull'); updateUI(); });
+
+  // ───── schematic view modes: layers / fusion / forces / binding energy ─────
+  let viewMode = 'layers', modeRaf = 0, fev = [];
+  const dot = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  const STAGES = [['3 ⁴He → ¹²C + γ  (7.3 MeV)', 4, 12], ['¹²C + ¹²C → ²⁰Ne + ⁴He  (4.6 MeV)', 12, 20], ['²⁰Ne → ¹⁶O + ²⁴Mg  (4.6 MeV)', 20, 24], ['¹⁶O + ¹⁶O → ²⁸Si + ⁴He  (9.6 MeV)', 16, 28], ['²⁸Si → ⁵⁶Ni → ⁵⁶Fe  (≈ 11 MeV)', 28, 56], ['No energy left to release: ⁵⁶Fe sits at the iron peak of binding energy per nucleon (with ⁶²Ni)', 56, 56]];
+  const massive = () => state.mass >= THRESHOLDS.supernova;
+  const stage = () => Math.min(state.heavyElementPhase, 5);
+  function reaction() {   // [text, A before, A after]
+    const p = state.phase;
+    if (p === 'main' || p === 'shell') return [(state.mass >= 1.3 && !isRD() ? '🎓 Beyond the specification — CNO cycle (C, N, O as catalysts): ' : 'Proton–proton chain: ') + '4 ¹H → ⁴He + 2e⁺ + 2νₑ + γ  (26.7 MeV)', 1, 4];
+    if (p === 'corehe') return massive() ? STAGES[stage()] : [sagb() ? '3 ⁴He → ¹²C + γ  (7.3 MeV); carbon then burns, leaving an O–Ne–Mg core' : '3 ⁴He → ¹²C + γ  (7.3 MeV), then ¹²C + ⁴He → ¹⁶O + γ', 4, 12];
+    return null;
+  }
+  function applyModeCap(p) {
+    updateSpecBadge();
+    if (viewMode === 'layers') return;
+    const r = reaction(), N = { protostar: 'Gravity wins: the cloud contracts and heats up.', main: state.fuelH < 20 ? 'The core is running out of hydrogen: pressure will fall, so gravity will win and the core will contract.' : 'Equilibrium: gravity inwards = gas + radiation pressure outwards, held by core fusion.', shell: 'The core runs out of fuel: gravity wins there, so it contracts and heats. The hot shell pushes the envelope outwards, so the star swells.', corehe: massive() ? 'Each new fuel restores the balance for a while, but each stage lasts less time than the one before.' : state.fuelHe < 20 ? 'Helium is running low: pressure will fall, so gravity will win and the core will contract.' : 'Helium fusion restores the balance between gravity and pressure.', planetarynebula: 'The envelope is ejected by radiation pressure; the core is held up by electron degeneracy pressure and will become a white dwarf.', dwarf: 'Electron degeneracy pressure balances gravity (below 1.4 M☉, the Chandrasekhar limit).', supernova: 'Fusion stops and pressure fails: gravity wins and the core collapses.', remnant: state.isBH ? 'Above ~3 M☉ nothing can balance gravity: collapse continues to a black hole.' : 'Neutron degeneracy pressure balances gravity (core below ~3 M☉).' };
+    const em = (viewMode === 'fusion' && beFull) ? 'be' : viewMode;
+    document.getElementById('insetCap').textContent = em === 'fusion' ? (r ? r[0] + '  ·  click to burn fuel for a burst · click the graph to enlarge it' + (animOn ? '' : '  ·  continuous animation is off' + (REDUCED ? ' (your system has "reduce motion" on)' : '') + ': press ▶ Animation') : 'No fusion: this star has no fuel left to burn.') : em === 'forces' ? (N[p] || '') : em === 'cv' ? (cvZones() ? '🎓 Beyond the specification. ' + cvZones().t : 'No convection here: this is no longer a normal star.') : (r ? 'Moving up the curve releases energy — ' + r[0] + '. Fusion stops paying at ⁵⁶Fe. (Click to go back.)' : 'No fusion: heavier nuclei need more temperature and mass.');
+  }
+  function setMode(m) {
+    viewMode = m; fev = []; bePulses = []; beFull = false; syncAnimBtn();
+    document.querySelectorAll('#modeTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    const ins = document.getElementById('inset');
+    ins.classList.toggle('bem', false); ins.classList.toggle('cvm', m === 'cv'); ins.classList.toggle('fus', m === 'fusion');
+    cancelAnimationFrame(modeRaf); modeRaf = 0;
+    document.getElementById('viewCv').getContext('2d').clearRect(0, 0, 512, 480);
+    if (m === 'layers') { updateUI(); return; }
+    ensureLoop(); applyModeCap(state.phase);
+  }
+  const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let beFull = false, bePulses = [], animOn = !REDUCED;
+  const syncAnimBtn = () => { document.getElementById('animBtn').textContent = animOn ? '⏸ Animation' : '▶ Animation'; };
+  const BE_PTS = [[1, 0], [2, 1.11], [3, 2.57], [4, 7.07], [12, 7.68], [16, 7.98], [20, 8.03], [28, 8.45], [40, 8.55], [56, 8.79], [62, 8.795], [90, 8.71], [120, 8.51], [160, 8.2], [200, 7.88], [238, 7.57]];
+  const beAt = a => { for (let i = 1; i < BE_PTS.length; i++) if (a <= BE_PTS[i][0]) { const [a0, e0] = BE_PTS[i - 1], [a1, e1] = BE_PTS[i]; return e0 + (e1 - e0) * (a - a0) / (a1 - a0); } return 7.57; };
+  function ensureLoop() { if (!modeRaf) modeRaf = requestAnimationFrame(loop); }
+  function loop(now) {
+    drawMode(now); if (viewMode === 'fusion' && !beFull) drawMini(now);
+    if (viewMode !== 'layers' || fev.length) modeRaf = requestAnimationFrame(loop); else modeRaf = 0;
+  }
+  function setBeFull(v) { beFull = v; document.getElementById('inset').classList.toggle('bem', v); applyModeCap(state.phase); }
+  document.getElementById('beMini').addEventListener('click', () => setBeFull(true));
+  document.getElementById('beBack').addEventListener('click', () => setBeFull(false));
+  function spawnEv(rg) {
+    const g = rg[Math.floor(Math.random() * rg.length)], a = Math.random() * 6.283, r = g.r0 + 4 + Math.sqrt(Math.random()) * Math.max(2, g.r1 - g.r0 - 8);
+    fev.push({ x: 104 + Math.cos(a) * r, y: 98 + Math.sin(a) * r, t0: performance.now(), g });
+  }
+  function pushPulse(g) {   // a reaction fired: send a dot up the binding-energy curve in the mini graph
+    let a1 = 1, a2 = 4, mev = '+26.7 MeV';
+    if (g.kind === 'He') { a1 = 4; a2 = 12; mev = '+7.3 MeV'; }
+    else if (g.kind === 'heavy') { const st = STAGES[stage()], m = /\(([^)]*MeV)\)/.exec(st[0]); a1 = st[1]; a2 = st[2]; mev = m ? '+' + m[1].replace('≈ ', '') : ''; }
+    bePulses.push({ t0: performance.now(), a1, a2, mev });
+  }
+  function drawMini(now) {
+    const c = document.getElementById('beMiniCv').getContext('2d'), X = a => 14 + Math.sqrt(a / 240) * 160, Y = e => 118 - e / 9 * 92;
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 184, 144); c.font = '7px sans-serif';
+    c.strokeStyle = '#5a76a8'; c.lineWidth = 1; c.beginPath(); c.moveTo(14, 20); c.lineTo(14, 118); c.lineTo(178, 118); c.stroke();
+    c.strokeStyle = '#8fb4ff'; c.lineWidth = 1.6; c.beginPath(); BE_PTS.forEach(([a, e], i) => i ? c.lineTo(X(a), Y(e)) : c.moveTo(X(a), Y(e))); c.stroke();
+    c.fillStyle = '#9fb8e0'; [[1, '¹H'], [4, '⁴He'], [56, '⁵⁶Fe'], [238, '²³⁸U']].forEach(([a, n]) => c.fillText(n, X(a) - 4, Y(beAt(a)) - 4));
+    c.fillText('binding energy per nucleon', 18, 11); c.fillText('mass number A', 62, 132); c.fillText('click to enlarge', 100, 141);
+    const r = reaction();
+    if (r) { c.strokeStyle = '#ffd966'; c.lineWidth = 3; c.beginPath(); for (let a = r[1]; a <= r[2]; a += 0.5) a === r[1] ? c.moveTo(X(a), Y(beAt(a))) : c.lineTo(X(a), Y(beAt(a))); c.stroke(); }
+    bePulses = bePulses.filter(q => now - q.t0 < 1400);
+    bePulses.forEach(q => { const k = Math.min(1, (now - q.t0) / 800), e = k * (2 - k), a = q.a1 + (q.a2 - q.a1) * e; dot(c, X(a), Y(beAt(a)), 3, '#fff'); if (k >= 1) { c.fillStyle = 'rgba(255,217,102,' + Math.max(0, 1 - (now - q.t0 - 800) / 600) + ')'; c.font = 'bold 8px sans-serif'; c.fillText(q.mev, X(q.a2) - 8, Y(beAt(q.a2)) - 7); c.font = '7px sans-serif'; } });
+  }
+  function drawEvents(c, now) {
+    const dt = Math.min(0.1, (now - (drawEvents.last || now)) / 1000); drawEvents.last = now;   // time-based, so the rate does not depend on the frame rate
+    if (viewMode === 'fusion' && !beFull && animOn) { const rg = regions(); if (rg.length && fev.length < 7 && Math.random() < dt * 3.5) spawnEv(rg); }
+    fev = fev.filter(e => now - e.t0 < 1700);
+    fev.forEach(e => {
+      const t = (now - e.t0) / 1000, k = e.g.kind, n = k === 'H' ? 4 : k === 'He' ? 3 : 2, rc = k === 'H' ? '#7fb2ff' : k === 'He' ? '#ffdd66' : '#cccccc';
+      if (t < 0.6) { const d = 12 * (1 - t / 0.6); for (let i = 0; i < n; i++) { const a = i * 6.283 / n + t * 3; dot(c, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 2.2, rc); } }
+      else {
+        if (!e.f) { e.f = 1; if (viewMode === 'fusion') pushPulse(e.g); }
+        const u = t - 0.6; if (u < 0.15) dot(c, e.x, e.y, 3 + u * 60, 'rgba(255,255,255,' + (1 - u / 0.15) + ')');
+        dot(c, e.x, e.y, k === 'H' ? 3 : 4.2, k === 'H' ? '#ffdd66' : e.g.col || '#ff9ad5');
+        for (let i = 0; i < 4; i++) { const a = i * 1.57 + (e.t0 % 3), rr = u * 26; dot(c, e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, 1.1, 'rgba(255,255,230,' + Math.max(0, 1 - u / 1.1) + ')'); }
+      }
+    });
+  }
+  document.querySelectorAll('#modeTabs button[data-m]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+  document.getElementById('animBtn').addEventListener('click', () => { animOn = !animOn; syncAnimBtn(); applyModeCap(state.phase); });
+  function regions() {
+    const p = state.phase, c = geom.core / 2, sh = geom.shell / 2, col = i => HEAVY_ELEMENTS[Math.min(i + 1, 5)].color;
+    if (p === 'main') return [{ r0: 0, r1: isRD() ? geom.env / 2 - 6 : c, kind: 'H' }];
+    if (p === 'shell') return state.fuelH > 0 ? [{ r0: c, r1: sh, kind: 'H' }] : [];
+    if (p !== 'corehe') return [];
+    if (massive()) { const i = stage(); return i < 5 ? [{ r0: 0, r1: c, kind: i === 0 ? 'He' : 'heavy', col: col(i) }] : []; }
+    const a = []; if (state.fuelHe > 0) a.push({ r0: 0, r1: c, kind: 'He', col: '#cccccc' }); if (state.fuelH > 0) a.push({ r0: c, r1: sh, kind: 'H' }); return a;
+  }
+  function cvZones() {   // [inner fraction, outer fraction, 'c' convective | 'r' radiative] of the stellar radius
+    const p = state.phase, m = state.mass;
+    if (p === 'protostar' || (p === 'main' && isRD())) return { z: [[0, 1, 'c']], t: p === 'protostar' ? 'A protostar is fully convective: gas circulates through the whole star.' : 'Fully convective: gas circulates through the whole star, so fresh hydrogen is mixed into the core and almost all of it can fuse.' };
+    if (p === 'main') return m >= 1.3 ? { z: [[0, 0.25, 'c'], [0.25, 1, 'r']], t: 'Convective core, radiative envelope: the core churns and mixes its fuel; the outer layers carry energy as radiation.' } : { z: [[0, 0.7, 'r'], [0.7, 1, 'c']], t: 'Radiative interior, convective envelope: photons carry energy out through the interior, then rising and sinking gas carries it through the outer layers.' };
+    if (p === 'shell') return { z: [[0, 0.12, 'r'], [0.12, 1, 'c']], t: 'A red giant has a very deep convective envelope: the huge, cool outer layers churn, carrying energy to the surface.' };
+    if (p === 'corehe') return { z: [[0, 0.12, 'c'], [0.12, 0.45, 'r'], [0.45, 1, 'c']], t: massive() ? 'Heavy elements burn in a convective core, with a radiative zone and a deep convective envelope.' : 'Helium burning in a small convective core, a radiative zone, and a deep convective envelope.' };
+    return null;
+  }
+  function drawCV(c, now) {
+    const Z = cvZones(), cx = 104, cy = 98, Re = geom.env / 2;
+    c.font = '9px sans-serif';
+    if (!Z) { c.fillStyle = '#9fb8e0'; c.fillText('no convection', 70, 100); return; }
+    Z.z.forEach(([a, b, t]) => {
+      c.fillStyle = t === 'c' ? 'rgba(255,150,60,.34)' : 'rgba(90,150,255,.30)';
+      c.beginPath(); c.arc(cx, cy, b * Re, 0, 6.283); if (a > 0) { c.moveTo(cx + a * Re, cy); c.arc(cx, cy, a * Re, 0, 6.283); } c.fill('evenodd');
+      const w0 = (b - a) * Re;
+      if (t === 'r') {   // radiation: photons zig-zag outwards
+        if (w0 < 6) return;
+        c.strokeStyle = 'rgba(190,220,255,.85)'; c.lineWidth = 1;
+        for (let k = 0; k < 12; k++) { const ang = k * 0.5236 + 0.2; c.beginPath(); for (let i = 0; i <= 6; i++) { const r = (a + (b - a) * i / 6) * Re, o = (i % 2 ? 1 : -1) * 0.07; const x = cx + Math.cos(ang + o) * r, y = cy + Math.sin(ang + o) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+      } else {   // convection: gas rises and sinks in cells (flowing dashes)
+        const rings = (a === 0 && b === 1) ? [[0.66, 8, 0.2], [0.27, 4, 0.12]] : [[(a + b) / 2, Math.max(4, Math.round(6.283 * (a + b) / 2 * Re / (w0 * 0.9))), (b - a) * 0.42]];
+        c.strokeStyle = 'rgba(255,225,170,.95)'; c.fillStyle = 'rgba(255,225,170,.95)'; c.lineWidth = 1.4; c.setLineDash([4, 3]); c.lineDashOffset = -now / 70;
+        rings.forEach(([rf, n, wf]) => { const w = Math.max(3, wf * Re); for (let k = 0; k < n; k++) { const ang = k * 6.283 / n, x = cx + Math.cos(ang) * rf * Re, y = cy + Math.sin(ang) * rf * Re; c.beginPath(); c.arc(x, y, w, 0, 6.283); c.stroke(); } });
+        c.setLineDash([]);
+      }
+    });
+    c.fillStyle = 'rgba(255,170,90,.95)'; c.fillText('convection: gas rises and sinks', 4, 11); c.fillStyle = 'rgba(150,190,255,.95)'; c.fillText('radiation: photons zig-zag outwards', 4, 22);
+  }
+  function burstFusion() {   // the player burned fuel: a handful of reactions where it is burning
+    if (viewMode !== 'fusion' && viewMode !== 'layers') return;
+    const rg = regions(); if (!rg.length) return;
+    for (let k = 0; k < 5; k++) setTimeout(() => { spawnEv(rg); ensureLoop(); }, k * 130);
+  }
+  function drawMode(now) {
+    const cv = document.getElementById('viewCv'), c = cv.getContext('2d'), S = 512 / 208;
+    c.setTransform(S, 0, 0, S, 0, 0); c.clearRect(0, 0, 208, 196);
+    if ((viewMode === 'fusion' && !beFull) || viewMode === 'layers') {
+      drawEvents(c, now);
+    } else if (viewMode === 'forces') {
+      const p = state.phase, br = 0, deg = p === 'dwarf' || (p === 'remnant' && !state.isBH);
+      let Lg = 14 + br, Lp = 14 - br; if (p === 'main' && state.fuelH < 20) { Lg = 16; Lp = 10; } else if (p === 'corehe' && state.fuelHe < 20) { Lg = 16; Lp = 10; } else if (p === 'planetarynebula') { Lg = 6; Lp = 26; } else if (p === 'protostar') { Lg = 24; Lp = 8; } else if (p === 'shell') { Lg = 10; Lp = 26; } else if (p === 'supernova') { Lg = 30; Lp = 0; } else if (p === 'remnant' && state.isBH) { Lg = 28; Lp = 0; }
+      const arrow = (r1, r2, a, col) => { const x1 = 104 + Math.cos(a) * r1, y1 = 98 + Math.sin(a) * r1, x2 = 104 + Math.cos(a) * r2, y2 = 98 + Math.sin(a) * r2, d = r2 > r1 ? 1 : -1; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - Math.cos(a + d * 0.5) * 5 * d, y2 - Math.sin(a + d * 0.5) * 5 * d); c.lineTo(x2 - Math.cos(a - d * 0.5) * 5 * d, y2 - Math.sin(a - d * 0.5) * 5 * d); c.fill(); };
+      const rim = geom.env / 2;
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.39; if (Lg > 0) arrow(rim + 10, rim + 10 - Lg, a, '#6aa8ff'); if (Lp > 0) arrow(rim * 0.55, rim * 0.55 + Lp, a, deg ? '#c58bff' : '#ff7a5a'); if (p === 'planetarynebula' && k % 2 === 0) { arrow(26, 14, a, '#6aa8ff'); arrow(8, 20, a, '#c58bff'); }
+        if (p === 'shell') { arrow(geom.core / 2 + 20, geom.core / 2 + 6, a, '#6aa8ff'); arrow(geom.core / 2 + 2, geom.core / 2 + 8, a, '#ff7a5a'); } }
+      const net = Lp - Lg, low = (p === 'main' && state.fuelH < 20) || (p === 'corehe' && state.fuelHe < 20 && !massive());
+      const msg = p === 'shell' ? 'Core: gravity wins → contracts · Envelope: pressure wins → swells' : p === 'planetarynebula' ? 'Envelope: radiation pressure wins → ejected · Core: degeneracy pressure = gravity → stays' : p === 'supernova' ? 'Gravity wins → the core collapses' : p === 'remnant' && state.isBH ? 'Gravity wins → collapse continues' : deg ? 'Degeneracy pressure = gravity → the size stays fixed' : low ? 'Fuel almost gone: pressure is falling → the core will contract' : net > 4 ? 'Pressure wins → the star will EXPAND' : net < -4 ? 'Gravity wins → the star will CONTRACT' : 'Forces balanced → the size stays constant';
+      c.font = 'bold 8.5px sans-serif'; c.fillStyle = (net > 4 || p === 'shell') ? '#ffb07a' : (net < -4 || low) ? '#8fbaff' : '#9be39b'; const lines = []; msg.split(' · ').forEach(part => { let cur = ''; part.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (cur && c.measureText(t).width > 196) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); });
+      lines.forEach((ln, i) => c.fillText(ln, 104 - c.measureText(ln).width / 2, 193 - (lines.length - 1 - i) * 10));
+      c.font = '9px sans-serif';
+      const leg = [['gravity', '#6aa8ff']];
+      if (p === 'planetarynebula') leg.push(['radiation pressure (envelope)', '#ff7a5a'], ['degeneracy pressure (core)', '#c58bff']); else if (deg) leg.push(['degeneracy pressure', '#c58bff']); else if (Lp > 0) leg.push(['gas + radiation pressure', '#ff7a5a']);
+      leg.forEach(([t, col], i) => { c.fillStyle = col; c.fillText(t, 4, 11 + i * 11); });
+    } else if (viewMode === 'cv') { drawCV(c, now);
+    } else {
+      const pts = [[1, 0], [2, 1.11], [3, 2.57], [4, 7.07], [12, 7.68], [16, 7.98], [20, 8.03], [28, 8.45], [40, 8.55], [56, 8.79], [62, 8.795], [90, 8.71], [120, 8.51], [160, 8.2], [200, 7.88], [238, 7.57]];
+      const X = a => 26 + Math.sqrt(a / 240) * 172, Y = e => 168 - e / 9 * 148, be = a => { for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) { const [a0, e0] = pts[i - 1], [a1, e1] = pts[i]; return e0 + (e1 - e0) * (a - a0) / (a1 - a0); } return 7.57; };
+      c.fillStyle = '#060e1f'; c.fillRect(0, 0, 208, 196); c.strokeStyle = '#5a76a8'; c.lineWidth = 1; c.beginPath(); c.moveTo(26, 14); c.lineTo(26, 168); c.lineTo(202, 168); c.stroke();
+      c.font = '7.5px sans-serif'; c.fillStyle = '#9fb8e0'; [0, 2, 4, 6, 8].forEach(e => { c.fillText(e, 14, Y(e) + 3); c.strokeStyle = 'rgba(90,118,168,.25)'; c.beginPath(); c.moveTo(26, Y(e)); c.lineTo(202, Y(e)); c.stroke(); });
+      [1, 4, 12, 56, 120, 238].forEach(a => c.fillText(a, X(a) - 5, 178)); c.fillText('mass number A (√ scale)', 62, 190); c.fillText('binding energy per nucleon (MeV)', 30, 10);
+      c.strokeStyle = '#8fb4ff'; c.lineWidth = 2; c.beginPath(); pts.forEach(([a, e], i) => i ? c.lineTo(X(a), Y(e)) : c.moveTo(X(a), Y(e))); c.stroke();
+      [[1, '¹H'], [4, '⁴He'], [12, '¹²C'], [16, '¹⁶O'], [56, '⁵⁶Fe'], [238, '²³⁸U']].forEach(([a, n]) => { dot(c, X(a), Y(be(a)), 2, '#fff'); c.fillStyle = '#cfe0ff'; c.fillText(n, X(a) - 6, Y(be(a)) - 5); });
+      const r = reaction() || (state.phase === 'corehe' ? null : null);
+      if (r) { const [, a1, a2] = r; c.strokeStyle = '#ffd966'; c.lineWidth = 4; c.beginPath(); for (let a = a1; a <= a2; a += 0.5) a === a1 ? c.moveTo(X(a), Y(be(a))) : c.lineTo(X(a), Y(be(a))); c.stroke(); const q = a1 + (a2 - a1) * ((now / 1500) % 1); dot(c, X(q), Y(be(q)), 3.5, '#fff'); if (a1 === a2) { c.strokeStyle = '#ffd966'; c.beginPath(); c.arc(X(56), Y(8.79), 6 + 2 * Math.sin(now / 200), 0, 7); c.stroke(); } }
+    }
+  }
+
+  (() => {
+    const mv = new Set([coreEl, shellEl, shellHitEl, coreReadyRing, shellReadyRing, onionLayersEl, remnantEl, fusionRingEl, document.getElementById('lblCore'), document.getElementById('lblShell')]);
+    const ins = document.getElementById('insetStack');
+    [...document.getElementById('starStack').children].filter(e => mv.has(e)).forEach(e => ins.appendChild(e));
+    document.getElementById('insetEnv').addEventListener('click', () => envelopeEl.click());
+  })();
+
+  (() => {
+    const top = document.createElement('div'); top.id = 'topStack';
+    const pp = document.getElementById('phasePanel'); pp.before(top); const sb = document.createElement('div'); sb.id = 'specBadge'; top.append(pp, document.getElementById('timeline'), sb);
+    [['statsPanel', '.panel-title'], ['tempPanel', '.panel-title'], ['hrPanel', '.panel-title'], ['debugPanel', '.dbg-title']].forEach(([id, t]) => {
+      const el = document.getElementById(id); el.querySelector(t).addEventListener('click', () => el.classList.toggle('collapsed'));
+    });
+    let autoTimer = 0; const ab = document.getElementById('autoBtn');
+    ab.addEventListener('click', () => {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; ab.textContent = '▶ Auto: 1 click/s'; return; }
+      ab.textContent = '⏹ Auto: on';
+      autoTimer = setInterval(() => { const b = document.getElementById('fuseBtn'); if (!b.disabled) b.click(); }, 1000);
+    });
+  })();
+
+  function boot() {
+    buildParallax();
+    buildLegend();
+    restartGame();
+    setInterval(() => {
+      if ((state.phase === 'cloud' || state.phase === 'protostar') && !state.gameOver) {
+        if (document.querySelectorAll('.molecule').length < MAX_MOLECULES) spawnMolecule();
+      }
+    }, 1200);
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
