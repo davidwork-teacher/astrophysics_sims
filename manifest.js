@@ -123,7 +123,7 @@ window.SIMS = [
       "electromagnetism"
     ],
     "icon": "🧲",
-    "order": 100,
+    "order": 80,
     "level": "A level",
     "added": "",
     "href": "sims/magnetic-field-playground.html",
