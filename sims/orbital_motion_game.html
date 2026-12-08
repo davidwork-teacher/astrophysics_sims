@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orbital Simulator · Missions</title>
+<!-- The home page is built from these tags. Fill them in, then save the file in the sims/ folder. -->
+<meta name="description" content="Change orbits of a rocket and complete gradually harder missions.">
+<meta name="sim:topic" content="Gravitational Fields">
+<meta name="sim:tags" content="Orbits, Gravitational Fioelds, Kepler">
+<meta name="sim:icon" content="💫">
+<meta name="sim:order" content="100">
+<meta name="sim:level" content="A level">
+  <style>
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #05070c;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      padding: 0.75rem;
+    }
+    .sim-container {
+      background: #1a1e2a;
+      border-radius: 2rem;
+      padding: 1rem 1.5rem 1.25rem 1.5rem;
+      box-shadow: 0 25px 40px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 1300px;
+      width: 100%;
+      transition: opacity 0.25s;
+    }
+    .sim-container.fading { opacity: 0; }
+    .mission-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-bottom: 0.6rem;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .mission-title {
+      color: #d9e9ff;
+      font-weight: 600;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: #141a26cc;
+      padding: 0.4rem 1rem;
+      border-radius: 3rem;
+      border: 1px solid #2f3c55;
+    }
+    .mission-title .badge {
+      background: #3a5f8a;
+      padding: 0.15rem 0.7rem;
+      border-radius: 2rem;
+      font-size: 0.75rem;
+      color: #fff;
+    }
+    .mission-status {
+      color: #7aa9ff;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.4rem 1rem;
+      border-radius: 3rem;
+      background: #141a26cc;
+      border: 1px solid #2f3c55;
+      transition: all 0.3s ease;
+      max-width: 420px;
+    }
+    .mission-status.success {
+      color: #4aff8b;
+      border-color: #4aff8b80;
+      background: #1a3a2acc;
+    }
+    .mission-status.fail {
+      color: #ff5e6b;
+      border-color: #ff5e6b80;
+      background: #3a1a1acc;
+    }
+    .main-area {
+      display: flex;
+      gap: 1rem;
+      width: 100%;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .canvas-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    canvas {
+      display: block;
+      border-radius: 1.5rem;
+      background: radial-gradient(circle at 30% 30%, #0a0f18, #02040a);
+      box-shadow: inset 0 0 60px #00000088, 0 10px 20px #00000080;
+      max-width: 100%;
+      height: auto;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+    .canvas-overlay {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      gap: 0.35rem;
+    }
+    .canvas-overlay button {
+      background: #141a26cc;
+      border: 1px solid #2f3c55;
+      color: #b7cdff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.35rem 0.6rem;
+      border-radius: 0.6rem;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      min-width: 0;
+      backdrop-filter: blur(4px);
+      box-shadow: none;
+      transition: 0.12s;
+    }
+    .canvas-overlay button:hover {
+      background: #2d3548;
+      transform: none;
+      box-shadow: none;
+    }
+    .canvas-overlay button.active {
+      background: #4a6fa5;
+      color: #fff;
+      border-color: #6a9eff88;
+      box-shadow: 0 0 8px #6a9eff88;
+    }
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      width: 340px;
+      flex-shrink: 0;
+    }
+    .panel {
+      background: #141a26;
+      border: 1px solid #2f3c55;
+      border-radius: 1rem;
+      padding: 0.7rem 0.9rem;
+    }
+    .panel-title {
+      color: #7aa9ff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel-title .zoom-btns {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .panel-title .zoom-btns button {
+      background: #2d3548;
+      border: none;
+      color: #b7cdff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #121724;
+      letter-spacing: 0.5px;
+      min-width: 0;
+      transition: 0.1s;
+    }
+    .panel-title .zoom-btns button:hover {
+      background: #3e4a63;
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 #121724;
+    }
+    .panel-title .zoom-btns button.active {
+      background: #4a6fa5;
+      color: #fff;
+      box-shadow: 0 2px 0 #1a2a40, 0 0 10px #6a9eff88;
+    }
+    .energy-graph {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .energy-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .energy-label {
+      color: #b7cdff;
+      font-size: 0.72rem;
+      width: 28px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .axis-min {
+      color: #6a7ea0;
+      font-size: 0.6rem;
+      font-weight: 600;
+      width: 36px;
+      text-align: right;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .axis-max {
+      color: #6a7ea0;
+      font-size: 0.6rem;
+      font-weight: 600;
+      width: 36px;
+      text-align: left;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .energy-bar-track {
+      flex: 1;
+      height: 20px;
+      background: #0b0e14;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #232a3a;
+      min-width: 0;
+    }
+    .energy-zero-right {
+      position: absolute;
+      top: 0; bottom: 0; right: 0;
+      width: 2px;
+      background: #6a7ea0;
+      z-index: 3;
+    }
+    .energy-zero-left {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 2px;
+      background: #6a7ea0;
+      z-index: 3;
+    }
+    .energy-bar {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      border-radius: 0 4px 4px 0;
+      transition: width 0.08s linear;
+    }
+    .energy-bar.pe {
+      background: linear-gradient(90deg, #2a4a7a, #7bb9ff);
+      box-shadow: 0 0 8px #7bb9ff44;
+    }
+    .energy-bar.ke {
+      background: linear-gradient(90deg, #7a4a0a, #ffc057);
+      box-shadow: 0 0 8px #ffc05744;
+    }
+    .energy-bar.total {
+      background: linear-gradient(90deg, #4a1a7a, #c87bff);
+      box-shadow: 0 0 8px #c87bff44;
+    }
+    .energy-bar.total-positive {
+      background: linear-gradient(90deg, #7a1a7a, #ff7bff);
+      box-shadow: 0 0 8px #ff7bff66;
+    }
+    .energy-value {
+      color: #d9e9ff;
+      font-size: 0.7rem;
+      width: 52px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .energy-hint {
+      color: #5a6a88;
+      font-size: 0.6rem;
+      line-height: 1.4;
+      margin-top: 0.35rem;
+      letter-spacing: 0.2px;
+    }
+    .energy-panel.frozen { opacity: 0.45; }
+    .energy-panel.frozen .panel-title::after {
+      content: "FROZEN";
+      color: #ff5e6b;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .fuel-panel.hidden { display: none; }
+    .fuel-panel.frozen { opacity: 0.45; }
+    .fuel-panel.frozen .panel-title::after {
+      content: "DEPLETED";
+      color: #ff5e6b;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .fuel-track {
+      height: 22px;
+      background: #0b0e14;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #232a3a;
+    }
+    .fuel-fill {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(90deg, #1a7a3a, #4aff8b);
+      box-shadow: 0 0 8px #4aff8b44;
+      transition: width 0.08s linear, background 0.3s;
+    }
+    .fuel-fill.warn {
+      background: linear-gradient(90deg, #7a6a1a, #ffd057);
+      box-shadow: 0 0 8px #ffd05744;
+    }
+    .fuel-fill.critical {
+      background: linear-gradient(90deg, #7a1a1a, #ff5e6b);
+      box-shadow: 0 0 8px #ff5e6b66;
+    }
+    .fuel-readout {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 0.4rem;
+      font-size: 0.72rem;
+      color: #8fa5cc;
+    }
+    .fuel-readout .used {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #d9e9ff;
+    }
+    .fuel-readout .budget {
+      font-variant-numeric: tabular-nums;
+      color: #6a7ea0;
+    }
+    .fuel-hint {
+      color: #5a6a88;
+      font-size: 0.6rem;
+      margin-top: 0.3rem;
+      letter-spacing: 0.2px;
+    }
+    .telemetry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.3rem 0.6rem;
+    }
+    .telemetry-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.72rem;
+      color: #8fa5cc;
+      padding: 0.15rem 0;
+      border-bottom: 1px solid #232a3a33;
+    }
+    .telemetry-item .val {
+      color: #d9e9ff;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+    }
+    .telemetry-item .val.warn { color: #ff5e6b; }
+    .telemetry-item .val.good { color: #4aff8b; }
+    .telemetry-item .val.info { color: #ffc057; }
+    .telemetry-item .val.atmos-trace { color: #a0d0ff; }
+    .telemetry-item .val.atmos-light { color: #ffd057; }
+    .telemetry-item .val.atmos-moderate { color: #ff9b6b; }
+    .telemetry-item .val.atmos-heavy { color: #ff5e6b; font-weight: 800; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.8rem;
+      width: 100%;
+    }
+    .btn-group {
+      display: flex;
+      gap: 0.5rem;
+      background: #252b3a;
+      padding: 0.4rem 0.6rem;
+      border-radius: 3rem;
+    }
+    button {
+      background: #323b4f;
+      border: none;
+      color: #ecf3ff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0.55rem 1rem;
+      border-radius: 2.5rem;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #121724, 0 5px 10px black;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      min-width: 85px;
+      transition: 0.08s ease;
+    }
+    button:hover {
+      background: #3e4a63;
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 #121724, 0 8px 14px black;
+    }
+    button:active, button.burning {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #121724, 0 4px 8px black;
+      background: #4a6fa5;
+    }
+    button.burning-retro { background: #a54a4a; }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: 0 4px 0 #121724, 0 5px 10px black !important;
+    }
+    .time-presets, .level-buttons {
+      display: flex;
+      gap: 0.25rem;
+      background: #252b3a;
+      padding: 0.35rem 0.45rem;
+      border-radius: 3rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 480px;
+    }
+    .time-presets button, .level-buttons button {
+      min-width: 36px;
+      font-size: 0.72rem;
+      padding: 0.4rem 0.45rem;
+      background: #2d3548;
+      box-shadow: 0 3px 0 #121724, 0 4px 8px black;
+    }
+    .time-presets button.active, .level-buttons button.active {
+      background: #4a6fa5;
+      box-shadow: 0 3px 0 #1a2a40, 0 4px 12px #6a9eff88;
+      color: #fff;
+    }
+    .hint {
+      text-align: center;
+      color: #7e8aa8;
+      margin-top: 0.6rem;
+      font-size: 0.75rem;
+    }
+    .burn-indicator {
+      color: #ffe484;
+      font-weight: 700;
+      font-size: 0.75rem;
+      min-width: 70px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    .burn-indicator.active { opacity: 1; }
+    .burn-indicator.retro { color: #ff9b6b; }
+    .objective-text {
+      color: #b7cdff;
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+    .objective-text .hl {
+      color: #ffe484;
+      font-weight: 700;
+    }
+    .objective-text .warn {
+      color: #ff9b6b;
+      font-weight: 700;
+    }
+    .burn-mode-note {
+      color: #5a6a88;
+      font-size: 0.65rem;
+      text-align: center;
+      margin-top: 0.4rem;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+<div class="sim-container" id="simContainer">
+  <div class="mission-bar">
+    <div class="mission-title">
+      <span id="missionName">Level 1</span>
+      <span class="badge" id="missionBadge">Raise Orbit</span>
+    </div>
+    <div class="mission-status" id="missionStatus">Reach altitude 180+ km</div>
+  </div>
+
+  <div class="main-area">
+    <div class="canvas-wrap">
+      <canvas id="canvas" width="760" height="560"></canvas>
+      <div class="canvas-overlay">
+        <button id="btnGrid" title="Toggle polar grid">GRID</button>
+        <button id="btnSound" title="Toggle sound">🔇</button>
+        <button id="btnZoomIn" title="Zoom in">+</button>
+        <button id="btnZoomOut" title="Zoom out">−</button>
+      </div>
+    </div>
+
+    <div class="side-panel">
+      <div class="panel energy-panel" id="energyPanel">
+        <div class="panel-title">
+          <span>Energy Budget</span>
+          <div class="zoom-btns" id="zoomBtns">
+            <button data-zoom="out" class="active">FIXED</button>
+            <button data-zoom="in">ZOOM</button>
+          </div>
+        </div>
+        <div class="energy-graph">
+          <div class="energy-row">
+            <div class="energy-label" style="color:#7bb9ff;">PE</div>
+            <div class="axis-min" id="peAxisMin">-263</div>
+            <div class="energy-bar-track">
+              <div class="energy-zero-right"></div>
+              <div class="energy-bar pe" id="barPE" style="width:0%"></div>
+            </div>
+            <div class="axis-max" id="peAxisMax">0</div>
+            <div class="energy-value" id="valPE">0</div>
+          </div>
+          <div class="energy-row">
+            <div class="energy-label" style="color:#ffc057;">KE</div>
+            <div class="axis-min" id="keAxisMin">0</div>
+            <div class="energy-bar-track">
+              <div class="energy-zero-left"></div>
+              <div class="energy-bar ke" id="barKE" style="width:0%"></div>
+            </div>
+            <div class="axis-max" id="keAxisMax">263</div>
+            <div class="energy-value" id="valKE">0</div>
+          </div>
+          <div class="energy-row">
+            <div class="energy-label" style="color:#c87bff;">Tot</div>
+            <div class="axis-min" id="totAxisMin">-132</div>
+            <div class="energy-bar-track">
+              <div class="energy-zero-right"></div>
+              <div class="energy-bar total" id="barTot" style="width:0%"></div>
+            </div>
+            <div class="axis-max" id="totAxisMax">0</div>
+            <div class="energy-value" id="valTot">0</div>
+          </div>
+        </div>
+        <div class="energy-hint" id="energyHint">
+          PE &amp; Tot: bar length = distance toward zero · longer bar = higher orbit<br>
+          KE: bar length = kinetic energy · grows right from zero
+        </div>
+      </div>
+
+      <div class="panel fuel-panel hidden" id="fuelPanel">
+        <div class="panel-title">
+          <span>Fuel (Δv)</span>
+        </div>
+        <div class="fuel-track">
+          <div class="fuel-fill" id="fuelFill" style="width:100%"></div>
+        </div>
+        <div class="fuel-readout">
+          <span>Used <span class="used" id="fuelUsed">0.00</span> km/s</span>
+          <span class="budget">of <span id="fuelBudget">0.00</span></span>
+        </div>
+        <div class="fuel-hint" id="fuelHint">Remaining: --</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Telemetry</div>
+        <div class="telemetry">
+          <div class="telemetry-item"><span>Radius</span><span class="val" id="tRadius">--</span></div>
+          <div class="telemetry-item"><span>Speed</span><span class="val" id="tSpeed">--</span></div>
+          <div class="telemetry-item"><span>Apoapsis</span><span class="val" id="tApo">--</span></div>
+          <div class="telemetry-item"><span>Periapsis</span><span class="val" id="tPeri">--</span></div>
+          <div class="telemetry-item"><span>Semi-major a</span><span class="val" id="tA">--</span></div>
+          <div class="telemetry-item"><span>Eccentricity</span><span class="val" id="tEcc">--</span></div>
+          <div class="telemetry-item"><span>Period</span><span class="val" id="tPeriod">--</span></div>
+          <div class="telemetry-item"><span>Flight path</span><span class="val" id="tFPA">--</span></div>
+          <div class="telemetry-item"><span>Δv (burn)</span><span class="val" id="tDv">--</span></div>
+          <div class="telemetry-item"><span>Total E</span><span class="val" id="tEnergy">--</span></div>
+          <div class="telemetry-item"><span>Atmos</span><span class="val" id="tAtmos">—</span></div>
+          <div class="telemetry-item"><span>Drag a</span><span class="val" id="tDrag">—</span></div>
+          <div class="telemetry-item" id="tgtItem" style="display:none;"><span>Target dist</span><span class="val info" id="tTgtDist">--</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Objective</div>
+        <div class="objective-text" id="objectiveText">Reach an altitude of 180 km or higher.</div>
+        <div class="burn-mode-note">Burns along velocity vector (real spacecraft convention)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-group">
+      <button id="btnPrograde">⏫ SPEED</button>
+      <button id="btnRetrograde">⏬ SLOW</button>
+    </div>
+
+    <div class="burn-indicator" id="burnIndicator">BURNING</div>
+
+    <div class="time-presets" id="timePresets">
+      <button data-speed="0.5">0.5x</button>
+      <button data-speed="1.0" class="active">1x</button>
+      <button data-speed="2.0">2x</button>
+      <button data-speed="4.0">4x</button>
+      <button data-speed="8.0">8x</button>
+    </div>
+
+    <div class="level-buttons" id="levelButtons"></div>
+  </div>
+  <div class="hint">
+    Hold SPEED/SLOW buttons or W/S keys to burn · Drag canvas to pan · Scroll to zoom · Watch out for the atmosphere!
+  </div>
+</div>
+
+<script>
+  (function(){
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const simContainer = document.getElementById('simContainer');
+
+    const GM = 5000;
+    const CENTRAL_RADIUS = 18;
+    const CRASH_RADIUS = CENTRAL_RADIUS + 1;
+
+    const ATMOSPHERE_TOP = 45;
+    const SCALE_HEIGHT = 12;
+    const RHO_0 = 0.0006;
+    const DRAG_K = 0.55;
+
+    const PE_MIN = -GM / CRASH_RADIUS;
+    const TOT_MIN = -GM / (2 * CRASH_RADIUS);
+    const KE_MAX = GM / CRASH_RADIUS;
+
+    let camera = { zoom: 1, panX: 0, panY: 0 };
+    let gridOn = false;
+    let soundOn = false;
+
+    const stars = [];
+    for (let i = 0; i < 200; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.4 + 0.2,
+        a: Math.random() * 0.8 + 0.2,
+        tw: Math.random() * Math.PI * 2,
+        twSpeed: 0.5 + Math.random() * 2
+      });
+    }
+
+    const particles = [];
+    const trail = [];
+    const TRAIL_MAX = 12;
+
+    let zoomMode = 'out';
+    let pos = { x: 80, y: 0 };
+    let vel = { x: 0, y: 0 };
+    let timeScale = 1.0;
+    let currentLevel = 1;
+    let missionComplete = false;
+    let missionFailed = false;
+    let crashed = false;
+    let outOfFuel = false;
+    let totalDv = 0;
+    let dvBudget = null;
+    let levelStartTime = performance.now();
+    let levelElapsed = 0;
+    let flashAlpha = 0;
+    let reentryHeat = 0;
+    let currentDrag = 0;
+
+    let engineIntensity = 0;
+    let thrusterIntensity = 0;
+    let flamePhase = 0;
+    let sunPhase = 0;
+
+    let targetSat = {
+      active: false, pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 },
+      orbitRadius: 160, angle: 0, speed: 0, color: '#ffaa33'
+    };
+
+    let burning = { prograde: false, retrograde: false, rate: 1.4 };
+
+    let periapsis = { x: 0, y: 0, r: 0 };
+    let apoapsis = { x: 0, y: 0, r: 0 };
+
+    // ============ AUDIO ============
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let thrusterNodes = null;
+    const MASTER_VOLUME = 0.6;
+
+    function ensureAudio() {
+      if (audioCtx) return audioCtx;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) { audioCtx = null; return null; }
+
+      const len = audioCtx.sampleRate * 2;
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0+b1+b2+b3+b4+b5+b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+      }
+      return audioCtx;
+    }
+
+    function startThrusterSound(retro) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      stopThrusterSound();
+
+      const isRetro = retro;
+
+      const noiseSrc = ac.createBufferSource();
+      noiseSrc.buffer = noiseBuffer;
+      noiseSrc.loop = true;
+
+      const filter = ac.createBiquadFilter();
+      filter.type = isRetro ? 'bandpass' : 'lowpass';
+      filter.frequency.value = isRetro ? 2200 : 400;
+      filter.Q.value = isRetro ? 1.5 : 2.5;
+
+      const gain = ac.createGain();
+      gain.gain.value = 0;
+      const targetGain = isRetro ? 0.35 : 0.55;
+      const now = ac.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(targetGain * MASTER_VOLUME, now + 0.05);
+
+      noiseSrc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      noiseSrc.start();
+
+      let subOsc = null, subGain = null;
+      if (!isRetro) {
+        subOsc = ac.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.value = 48;
+        subGain = ac.createGain();
+        subGain.gain.value = 0;
+        subGain.gain.linearRampToValueAtTime(0.35 * MASTER_VOLUME, now + 0.08);
+        subOsc.connect(subGain);
+        subGain.connect(ac.destination);
+        subOsc.start();
+      }
+
+      let lfo = null, lfoGain = null;
+      if (!isRetro) {
+        lfo = ac.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 12;
+        lfoGain = ac.createGain();
+        lfoGain.gain.value = 0.08 * MASTER_VOLUME;
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        lfo.start();
+      }
+
+      thrusterNodes = { noiseSrc, filter, gain, subOsc, subGain, lfo, lfoGain, isRetro };
+    }
+
+    function stopThrusterSound() {
+      if (!thrusterNodes || !audioCtx) return;
+      const n = thrusterNodes;
+      const now = audioCtx.currentTime;
+      const releaseTime = n.isRetro ? 0.06 : 0.15;
+      try {
+        n.gain.gain.cancelScheduledValues(now);
+        n.gain.gain.setValueAtTime(n.gain.gain.value, now);
+        n.gain.gain.linearRampToValueAtTime(0, now + releaseTime);
+        if (n.subGain) {
+          n.subGain.gain.cancelScheduledValues(now);
+          n.subGain.gain.setValueAtTime(n.subGain.gain.value, now);
+          n.subGain.gain.linearRampToValueAtTime(0, now + releaseTime);
+        }
+        setTimeout(() => {
+          try { n.noiseSrc.stop(); } catch(e){}
+          if (n.subOsc) { try { n.subOsc.stop(); } catch(e){} }
+          if (n.lfo) { try { n.lfo.stop(); } catch(e){} }
+        }, (releaseTime + 0.05) * 1000);
+      } catch (e) {}
+      thrusterNodes = null;
+    }
+
+    function playNote(freq, startTime, duration, type, peakVol) {
+      const ac = audioCtx;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      const vol = (peakVol || 0.15) * MASTER_VOLUME;
+      gain.gain.setValueAtTime(0, startTime);
+      gain.gain.linearRampToValueAtTime(vol, startTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(vol * 0.4, startTime + duration * 0.5);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.05);
+    }
+
+    function playSuccessChime() {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime;
+      playNote(523.25, now,        0.35, 'sine', 0.14);
+      playNote(659.25, now + 0.08, 0.35, 'sine', 0.14);
+      playNote(783.99, now + 0.16, 0.55, 'sine', 0.16);
+    }
+
+    function playFailTone() {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime;
+      const osc1 = ac.createOscillator();
+      const osc2 = ac.createOscillator();
+      const gain = ac.createGain();
+      osc1.type = 'triangle';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(392, now);
+      osc1.frequency.linearRampToValueAtTime(311.13, now + 0.5);
+      osc2.frequency.setValueAtTime(392 * 1.006, now);
+      osc2.frequency.linearRampToValueAtTime(311.13 * 1.006, now + 0.5);
+      const vol = 0.16 * MASTER_VOLUME;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ac.destination);
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + 0.65); osc2.stop(now + 0.65);
+    }
+
+    function playCrashSound() {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime;
+
+      const noiseSrc = ac.createBufferSource();
+      noiseSrc.buffer = noiseBuffer;
+      noiseSrc.loop = false;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(800, now);
+      filter.frequency.exponentialRampToValueAtTime(80, now + 0.8);
+      filter.Q.value = 3;
+      const gain = ac.createGain();
+      const vol = 0.5 * MASTER_VOLUME;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+      noiseSrc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      noiseSrc.start(now);
+      noiseSrc.stop(now + 1.1);
+
+      const boom = ac.createOscillator();
+      const boomGain = ac.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(90, now);
+      boom.frequency.exponentialRampToValueAtTime(30, now + 0.6);
+      boomGain.gain.setValueAtTime(0, now);
+      boomGain.gain.linearRampToValueAtTime(0.4 * MASTER_VOLUME, now + 0.02);
+      boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+      boom.connect(boomGain);
+      boomGain.connect(ac.destination);
+      boom.start(now);
+      boom.stop(now + 0.75);
+    }
+
+    function playLowFuelBeep() {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime;
+      playNote(880, now,       0.08, 'sine', 0.12);
+      playNote(880, now + 0.12, 0.10, 'sine', 0.12);
+    }
+
+    // ============ UI ============
+    const btnPrograde = document.getElementById('btnPrograde');
+    const btnRetrograde = document.getElementById('btnRetrograde');
+    const timePresets = document.getElementById('timePresets');
+    const levelButtons = document.getElementById('levelButtons');
+    const missionName = document.getElementById('missionName');
+    const missionBadge = document.getElementById('missionBadge');
+    const missionStatus = document.getElementById('missionStatus');
+    const objectiveText = document.getElementById('objectiveText');
+    const burnIndicator = document.getElementById('burnIndicator');
+    const energyPanel = document.getElementById('energyPanel');
+    const fuelPanel = document.getElementById('fuelPanel');
+    const fuelFill = document.getElementById('fuelFill');
+    const fuelUsed = document.getElementById('fuelUsed');
+    const fuelBudget = document.getElementById('fuelBudget');
+    const fuelHint = document.getElementById('fuelHint');
+    const zoomBtns = document.getElementById('zoomBtns');
+    const energyHint = document.getElementById('energyHint');
+    const btnGrid = document.getElementById('btnGrid');
+    const btnSound = document.getElementById('btnSound');
+    const btnZoomIn = document.getElementById('btnZoomIn');
+    const btnZoomOut = document.getElementById('btnZoomOut');
+
+    const barPE = document.getElementById('barPE');
+    const barKE = document.getElementById('barKE');
+    const barTot = document.getElementById('barTot');
+    const valPE = document.getElementById('valPE');
+    const valKE = document.getElementById('valKE');
+    const valTot = document.getElementById('valTot');
+    const peAxisMin = document.getElementById('peAxisMin');
+    const keAxisMin = document.getElementById('keAxisMin');
+    const totAxisMin = document.getElementById('totAxisMin');
+    const peAxisMax = document.getElementById('peAxisMax');
+    const keAxisMax = document.getElementById('keAxisMax');
+    const totAxisMax = document.getElementById('totAxisMax');
+
+    const tRadius = document.getElementById('tRadius');
+    const tSpeed = document.getElementById('tSpeed');
+    const tApo = document.getElementById('tApo');
+    const tPeri = document.getElementById('tPeri');
+    const tA = document.getElementById('tA');
+    const tEcc = document.getElementById('tEcc');
+    const tPeriod = document.getElementById('tPeriod');
+    const tFPA = document.getElementById('tFPA');
+    const tDv = document.getElementById('tDv');
+    const tEnergy = document.getElementById('tEnergy');
+    const tAtmos = document.getElementById('tAtmos');
+    const tDrag = document.getElementById('tDrag');
+    const tgtItem = document.getElementById('tgtItem');
+    const tTgtDist = document.getElementById('tTgtDist');
+
+    // ============ ATMOSPHERE ============
+    function densityAt(r) {
+      if (r >= ATMOSPHERE_TOP) return 0;
+      const h = r - CENTRAL_RADIUS;
+      return RHO_0 * Math.exp(-h / SCALE_HEIGHT);
+    }
+
+    function atmosphereLabel(r) {
+      if (r >= ATMOSPHERE_TOP) return { text: '—', cls: '' };
+      const rho = densityAt(r);
+      const rel = rho / RHO_0;
+      if (rel > 0.35) return { text: 'HEAVY', cls: 'atmos-heavy' };
+      if (rel > 0.15) return { text: 'MODERATE', cls: 'atmos-moderate' };
+      if (rel > 0.05) return { text: 'LIGHT', cls: 'atmos-light' };
+      return { text: 'TRACE', cls: 'atmos-trace' };
+    }
+
+    // ============ LEVELS ============
+    // Order arranged for smooth difficulty ramp:
+    // Tier 1 (basic manipulation, no fuel)   : 1-4
+    // Tier 2 (precision & apsis control)     : 5-8
+    // Tier 3 (Hohmann + satellite ops)       : 9-13
+    // Tier 4 (drag, then fine control)       : 14-16
+    const levels = [
+      // ---- Tier 1 ----
+      { id: 1, badge: 'Raise Orbit', dvBudget: null,
+        objective: 'Raise your orbit to <span class="hl">180 km</span> or higher. <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 80, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 80) }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (r >= 180) return { win: true }; if (r > 600 || el.e >= 1) return { lose: true }; return null; }
+      },
+      { id: 2, badge: 'Lower Orbit', dvBudget: null,
+        objective: 'Lower your orbit to <span class="hl">60 km</span> or below (above 30). <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 140, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 140) }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (r <= 60 && r > 30) return { win: true }; if (r <= 30 || el.e >= 1) return { lose: true }; return null; }
+      },
+      { id: 3, badge: 'Eccentric Orbit', dvBudget: null,
+        objective: 'Create an orbit with eccentricity <span class="hl">> 0.4</span>. <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 100, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 100) }; },
+        check: (s, el) => { if (el.e > 0.4 && el.e < 1 && Math.hypot(s.pos.x, s.pos.y) < 600) return { win: true };
+          if (el.e >= 1 || Math.hypot(s.pos.x, s.pos.y) > 700) return { lose: true }; return null; }
+      },
+      { id: 4, badge: 'Escape', dvBudget: null,
+        objective: 'Achieve an <span class="hl">escape trajectory</span> (e ≥ 1). <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 150, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 150) }; },
+        check: (s, el) => { if (el.e >= 1 && Math.hypot(s.pos.x, s.pos.y) < 800) return { win: true };
+          if (Math.hypot(s.pos.x, s.pos.y) > 900) return { lose: true }; return null; }
+      },
+      // ---- Tier 2 ----
+      { id: 5, badge: 'Circularise', dvBudget: 2.5,
+        objective: 'Circularise: <span class="hl">e < 0.05</span> at radius > 150. <span class="warn">Fuel: 2.5 km/s</span>',
+        setup: (s) => { s.pos = { x: 180, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 180) * 0.75 }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.e < 0.05 && r > 150 && r < 400) return { win: true };
+          if (el.e >= 1 || r > 600) return { lose: true }; return null; }
+      },
+      { id: 6, badge: 'Retro to Land', dvBudget: null,
+        objective: 'Bring periapsis <span class="hl">below 30 km</span> with apoapsis > 100. <span class="warn">Careful!</span> <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 100, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 100) }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.rp < 30 && el.ra > 100 && el.ra < 600 && el.e < 1) return { win: true };
+          if (el.e >= 1 || r > 700) return { lose: true }; return null; }
+      },
+      { id: 7, badge: 'Low Pass', dvBudget: null,
+        objective: 'Fly a <span class="hl">low pass</span> at radius 30–45 km. <span class="warn">Don\'t crash!</span> <em>(No fuel limit)</em>',
+        setup: (s) => { s.pos = { x: 120, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 120) * 0.82 }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (r < 45 && r > 30) return { win: true }; if (r <= 30 || el.e >= 1) return { lose: true }; return null; }
+      },
+      { id: 8, badge: 'Apoapsis Tuning', dvBudget: 2.5,
+        objective: 'Burn at periapsis to raise apoapsis into <span class="hl">280–310 km</span>, periapsis < 120. <span class="warn">Fuel: 2.5 km/s</span>',
+        setup: (s) => { s.pos = { x: 100, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 100) * 0.92 }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.ra > 280 && el.ra < 310 && el.rp < 120 && el.e < 1) return { win: true };
+          if (el.e >= 1 || r > 700) return { lose: true }; return null; }
+      },
+      // ---- Tier 3: Hohmann + satellite ops ----
+      { id: 9, badge: 'High Circular', dvBudget: 3.0,
+        objective: 'Reach a <span class="hl">circular orbit at 260 km</span> (e < 0.08). <span class="warn">Fuel: 3.0 km/s</span>',
+        setup: (s) => { s.pos = { x: 100, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 100) }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.e < 0.08 && r > 240 && r < 280) return { win: true };
+          if (el.e >= 1 || r > 700) return { lose: true }; return null; }
+      },
+      { id: 10, badge: 'High Circular 2', dvBudget: 3.5,
+        objective: 'Reach a <span class="hl">circular orbit</span> at ~320 km (radius 300–340, e < 0.1). <span class="warn">Fuel: 3.5 km/s</span>',
+        setup: (s) => { s.pos = { x: 100, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 100) }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.e < 0.1 && r > 300 && r < 340) return { win: true };
+          if (el.e >= 1 || r > 800) return { lose: true }; return null; }
+      },
+      // NEW S1 - Approach the target (both in same orbit, offset in angle, learn small burns = drift)
+      { id: 11, badge: 'Approach Target', dvBudget: null,
+        objective: 'You and the target satellite are in the <span class="hl">same circular orbit</span>, 25° apart. Use a small burn to make your orbit slightly smaller — you\'ll <span class="hl">drift forward and close the gap</span>. Get within 15 km. <em>(No fuel limit)</em>',
+        setup: (s) => {
+          const R = 140;
+          const offsetAngle = 25 * Math.PI / 180;
+          // Ship at angle 0
+          s.pos = { x: R, y: 0 };
+          s.vel = { x: 0, y: Math.sqrt(GM / R) };
+          s.targetSat.active = true;
+          s.targetSat.orbitRadius = R;
+          s.targetSat.angle = offsetAngle;
+          s.targetSat.speed = Math.sqrt(GM / R) / R;
+          s.targetSat.pos = { x: Math.cos(offsetAngle) * R, y: Math.sin(offsetAngle) * R };
+          s.targetSat.vel = { x: -Math.sin(offsetAngle) * R * s.targetSat.speed,
+                              y: Math.cos(offsetAngle) * R * s.targetSat.speed };
+        },
+        check: (s, el) => {
+          const r = Math.hypot(s.pos.x, s.pos.y);
+          if (!s.targetSat.active) return null;
+          const dx = s.pos.x - s.targetSat.pos.x, dy = s.pos.y - s.targetSat.pos.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 15) return { win: true };
+          if (r < CRASH_RADIUS || r > 700 || el.e >= 1) return { lose: true };
+          return null;
+        }
+      },
+      // NEW S2 - Match altitude (isolates Hohmann to a specific altitude)
+      { id: 12, badge: 'Match Altitude', dvBudget: 3.0,
+        objective: 'The target orbits at <span class="hl">160 km</span>. Reach a circular orbit at the same radius (e < 0.08, radius 155–165). <span class="warn">Fuel: 3.0 km/s</span>',
+        setup: (s) => {
+          s.pos = { x: 100, y: 0 };
+          s.vel = { x: 0, y: Math.sqrt(GM / 100) };
+          s.targetSat.active = true;
+          s.targetSat.orbitRadius = 160;
+          s.targetSat.angle = Math.PI / 2;
+          s.targetSat.speed = Math.sqrt(GM / 160) / 160;
+          s.targetSat.pos = { x: 0, y: 160 };
+          s.targetSat.vel = { x: -160 * s.targetSat.speed, y: 0 };
+        },
+        check: (s, el) => {
+          const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.e < 0.08 && r > 155 && r < 165) return { win: true };
+          if (r < CRASH_RADIUS || r > 700 || el.e >= 1) return { lose: true };
+          return null;
+        }
+      },
+      // NEW S3 - Catch up (introduces phasing)
+      { id: 13, badge: 'Catch Up', dvBudget: 4.5,
+        objective: 'Target is <span class="hl">ahead of you in the same orbit</span>. To catch up, drop to a lower (faster) orbit first, then transfer up to meet it. Get within 20 km of the target at its altitude. <span class="warn">Fuel: 4.5 km/s</span>',
+        setup: (s) => {
+          const R = 160;
+          const aheadAngle = 80 * Math.PI / 180;
+          s.pos = { x: R, y: 0 };
+          s.vel = { x: 0, y: Math.sqrt(GM / R) };
+          s.targetSat.active = true;
+          s.targetSat.orbitRadius = R;
+          s.targetSat.angle = aheadAngle;
+          s.targetSat.speed = Math.sqrt(GM / R) / R;
+          s.targetSat.pos = { x: Math.cos(aheadAngle) * R, y: Math.sin(aheadAngle) * R };
+          s.targetSat.vel = { x: -Math.sin(aheadAngle) * R * s.targetSat.speed,
+                              y: Math.cos(aheadAngle) * R * s.targetSat.speed };
+        },
+        check: (s, el) => {
+          const r = Math.hypot(s.pos.x, s.pos.y);
+          if (!s.targetSat.active) return null;
+          const dx = s.pos.x - s.targetSat.pos.x, dy = s.pos.y - s.targetSat.pos.y;
+          const dist = Math.hypot(dx, dy);
+          // Win: close to target AND in roughly matched orbit
+          const tEl = computeOrbitalElements(s.targetSat.pos, s.targetSat.vel);
+          const eccDiff = Math.abs(el.e - tEl.e);
+          const rDiff = Math.abs(r - 160);
+          if (dist < 20 && eccDiff < 0.2 && rDiff < 15) return { win: true };
+          if (r < CRASH_RADIUS || r > 700 || el.e >= 1) return { lose: true };
+          return null;
+        }
+      },
+      // Aerobraking
+      { id: 14, badge: 'Aerobraking', dvBudget: 0.4,
+        objective: 'Use <span class="hl">atmospheric drag</span> to lower apoapsis below <span class="hl">150 km</span>. Periapsis must stay between 25 and 45 km. Fuel: 0.4 km/s',
+        setup: (s) => {
+          s.pos = { x: 300, y: 0 };
+          s.vel = { x: 0, y: 1.87 };
+        },
+        check: (s, el) => {
+          const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.ra < 150 && el.rp > 25 && el.rp < 45 && el.e < 1) return { win: true };
+          if (r < CRASH_RADIUS || el.e >= 1 || r > 900) return { lose: true };
+          return null;
+        }
+      },
+      // ---- Tier 4 ----
+      { id: 15, badge: 'Precision Circular', dvBudget: 2.0,
+        objective: 'Achieve a <span class="hl">precise circular orbit</span> at ~200 km (e < 0.02, radius 190–210). <span class="warn">Fuel: 2.0 km/s</span>',
+        setup: (s) => { s.pos = { x: 150, y: 0 }; s.vel = { x: 0, y: Math.sqrt(GM / 150) * 0.85 }; },
+        check: (s, el) => { const r = Math.hypot(s.pos.x, s.pos.y);
+          if (el.e < 0.02 && r > 190 && r < 210) return { win: true };
+          if (el.e >= 1 || r > 600) return { lose: true }; return null; }
+      },
+      // Full rendezvous - the final boss
+      { id: 16, badge: 'Rendezvous', dvBudget: 4.5,
+        objective: 'Chase down the <span class="hl">orange target satellite</span>, match its orbit, get within 25 km. <span class="warn">Fuel: 4.5 km/s</span>',
+        setup: (s) => {
+          s.pos = { x: 100, y: 0 };
+          s.vel = { x: 0, y: Math.sqrt(GM / 100) };
+          s.targetSat.active = true;
+          s.targetSat.orbitRadius = 160;
+          s.targetSat.angle = Math.PI * 0.6;
+          s.targetSat.speed = Math.sqrt(GM / 160) / 160;
+          s.targetSat.pos = { x: Math.cos(s.targetSat.angle) * 160, y: Math.sin(s.targetSat.angle) * 160 };
+          s.targetSat.vel = { x: -Math.sin(s.targetSat.angle) * 160 * s.targetSat.speed,
+                              y: Math.cos(s.targetSat.angle) * 160 * s.targetSat.speed };
+        },
+        check: (s, el) => {
+          const r = Math.hypot(s.pos.x, s.pos.y);
+          if (!s.targetSat.active) return null;
+          const dx = s.pos.x - s.targetSat.pos.x, dy = s.pos.y - s.targetSat.pos.y;
+          const distance = Math.hypot(dx, dy);
+          const tEl = computeOrbitalElements(s.targetSat.pos, s.targetSat.vel);
+          const eccDiff = Math.abs(el.e - tEl.e);
+          const rpDiff = Math.abs(el.rp - tEl.rp);
+          const raDiff = Math.abs((el.ra || 1000) - (tEl.ra || 1000));
+          if (distance < 25 && eccDiff < 0.15 && rpDiff < 30 && raDiff < 30) return { win: true };
+          if (r > 700 || el.e >= 1) return { lose: true };
+          return null;
+        }
+      }
+    ];
+
+    levels.forEach((lv, i) => {
+      const b = document.createElement('button');
+      b.dataset.level = lv.id;
+      b.textContent = 'L' + lv.id;
+      if (i === 0) b.classList.add('active');
+      levelButtons.appendChild(b);
+    });
+
+    function toCanvas(p) {
+      return {
+        x: W/2 + (p.x - camera.panX) * camera.zoom,
+        y: H/2 + (p.y - camera.panY) * camera.zoom
+      };
+    }
+
+    function loadLevel(levelId) {
+      const lv = levels.find(l => l.id === levelId);
+      if (!lv) return;
+      currentLevel = levelId;
+      missionComplete = false;
+      missionFailed = false;
+      crashed = false;
+      outOfFuel = false;
+      flashAlpha = 0;
+      reentryHeat = 0;
+      currentDrag = 0;
+      totalDv = 0;
+      dvBudget = lv.dvBudget;
+      levelStartTime = performance.now();
+      levelElapsed = 0;
+      engineIntensity = 0;
+      thrusterIntensity = 0;
+      burning.prograde = false;
+      burning.retrograde = false;
+      btnPrograde.classList.remove('burning');
+      btnRetrograde.classList.remove('burning-retro');
+      btnPrograde.disabled = false;
+      btnRetrograde.disabled = false;
+      burnIndicator.classList.remove('active');
+      energyPanel.classList.remove('frozen');
+      fuelPanel.classList.remove('frozen');
+      targetSat.active = false;
+      tgtItem.style.display = 'none';
+      particles.length = 0;
+      trail.length = 0;
+      stopThrusterSound();
+
+      camera.zoom = 1;
+      camera.panX = 0;
+      camera.panY = 0;
+
+      if (levelId === 11) camera.zoom = 2.0;
+      else if (levelId === 13 || levelId === 14) camera.zoom = 1.6;
+
+      if (dvBudget !== null) {
+        fuelPanel.classList.remove('hidden');
+        fuelBudget.textContent = dvBudget.toFixed(2);
+      } else {
+        fuelPanel.classList.add('hidden');
+      }
+
+      const s = { pos: { x: 100, y: 0 }, vel: { x: 0, y: 0 }, targetSat };
+      lv.setup(s);
+      pos = s.pos; vel = s.vel;
+
+      missionName.textContent = 'Level ' + lv.id;
+      missionBadge.textContent = lv.badge;
+      objectiveText.innerHTML = lv.objective;
+      missionStatus.textContent = 'In Progress';
+      missionStatus.className = 'mission-status';
+
+      updateMarkers();
+      updateFuelUI();
+    }
+
+    function fadeToLevel(levelId) {
+      simContainer.classList.add('fading');
+      setTimeout(() => {
+        loadLevel(levelId);
+        simContainer.classList.remove('fading');
+      }, 260);
+    }
+
+    function computeOrbitalElements(p, v) {
+      const rVec = { x: p.x, y: p.y };
+      const vVec = { x: v.x, y: v.y };
+      const r = Math.hypot(rVec.x, rVec.y);
+      const vMag = Math.hypot(vVec.x, vVec.y);
+      const h = rVec.x * vVec.y - rVec.y * vVec.x;
+      const rDotV = rVec.x * vVec.x + rVec.y * vVec.y;
+      const factor = (vMag*vMag - GM/r) / GM;
+      const eVec = { x: (factor * rVec.x - (rDotV / GM) * vVec.x), y: (factor * rVec.y - (rDotV / GM) * vVec.y) };
+      const e = Math.hypot(eVec.x, eVec.y);
+      let a = Infinity;
+      if (Math.abs(e - 1) > 1e-6) a = 1 / (2/r - vMag*vMag/GM);
+      let rp = Infinity, ra = -Infinity;
+      if (e < 1 && a > 0) { rp = a * (1 - e); ra = a * (1 + e); }
+      else if (e >= 1) { rp = (h*h / GM) / (1 + e); ra = Infinity; }
+      let eDir = { x: 1, y: 0 };
+      if (e > 1e-9) eDir = { x: eVec.x / e, y: eVec.y / e };
+      else if (r > 1e-9) eDir = { x: rVec.x / r, y: rVec.y / r };
+      const perPos = { x: eDir.x * rp, y: eDir.y * rp };
+      const apoPos = { x: -eDir.x * ra, y: -eDir.y * ra };
+      const fpa = (r > 1e-9 && vMag > 1e-9) ? Math.asin(rDotV / (r * vMag)) : 0;
+      return { r, v: vMag, e, a, rp, ra, perPos, apoPos, eDir, h, fpa };
+    }
+
+    function updateMarkers() {
+      const el = computeOrbitalElements(pos, vel);
+      periapsis = { x: el.perPos.x, y: el.perPos.y, r: el.rp };
+      if (el.e < 1 && el.ra > 0 && el.ra < 1e6) apoapsis = { x: el.apoPos.x, y: el.apoPos.y, r: el.ra };
+      else apoapsis = { x: el.apoPos.x, y: el.apoPos.y, r: Infinity };
+    }
+
+    function physicsStep(dt) {
+      const r0 = Math.hypot(pos.x, pos.y);
+      if (r0 < 1e-6) return;
+      const a0x = -GM * pos.x / (r0*r0*r0);
+      const a0y = -GM * pos.y / (r0*r0*r0);
+      vel.x += a0x * dt * 0.5;
+      vel.y += a0y * dt * 0.5;
+
+      pos.x += vel.x * dt;
+      pos.y += vel.y * dt;
+
+      const r1 = Math.hypot(pos.x, pos.y);
+      if (r1 < 1e-6) return;
+      const a1x = -GM * pos.x / (r1*r1*r1);
+      const a1y = -GM * pos.y / (r1*r1*r1);
+      vel.x += a1x * dt * 0.5;
+      vel.y += a1y * dt * 0.5;
+
+      const rDrag = Math.hypot(pos.x, pos.y);
+      const rho = densityAt(rDrag);
+      if (rho > 0) {
+        const vMag = Math.hypot(vel.x, vel.y);
+        if (vMag > 1e-6) {
+          const dragMag = -DRAG_K * rho * vMag * vMag;
+          vel.x += dragMag * (vel.x / vMag) * dt;
+          vel.y += dragMag * (vel.y / vMag) * dt;
+          currentDrag = Math.abs(dragMag);
+        }
+      } else {
+        currentDrag = 0;
+      }
+
+      const newR = Math.hypot(pos.x, pos.y);
+      if (newR <= CRASH_RADIUS && !crashed && !missionComplete && !missionFailed) {
+        crashed = true;
+        missionFailed = true;
+        flashAlpha = 1.0;
+        missionStatus.textContent = '💥 CRASHED into planet!';
+        missionStatus.className = 'mission-status fail';
+        energyPanel.classList.add('frozen');
+        fuelPanel.classList.add('frozen');
+        btnPrograde.disabled = true;
+        btnRetrograde.disabled = true;
+        stopThrusterSound();
+        playCrashSound();
+      }
+
+      if (targetSat.active) {
+        targetSat.angle += targetSat.speed * dt;
+        targetSat.pos = { x: Math.cos(targetSat.angle) * targetSat.orbitRadius, y: Math.sin(targetSat.angle) * targetSat.orbitRadius };
+        targetSat.vel = { x: -Math.sin(targetSat.angle) * targetSat.orbitRadius * targetSat.speed,
+                          y: Math.cos(targetSat.angle) * targetSat.orbitRadius * targetSat.speed };
+      }
+    }
+
+    function integrateAdaptive(dt) {
+      const r = Math.hypot(pos.x, pos.y);
+      const v = Math.hypot(vel.x, vel.y);
+      const localPeriod = (v > 0.05) ? (2 * Math.PI * r / v) : (2 * Math.PI * r / 0.05);
+      const idealSubsteps = Math.ceil(dt / (localPeriod / 200));
+      const atmosBoost = (r < ATMOSPHERE_TOP) ? 4 : 1;
+      const substeps = Math.min(800, Math.max(1, idealSubsteps * atmosBoost));
+      const subDt = dt / substeps;
+      for (let i = 0; i < substeps; i++) physicsStep(subDt);
+    }
+
+    function applyContinuousBurn(dt) {
+      if (outOfFuel || crashed) return;
+      const v = Math.hypot(vel.x, vel.y);
+      if (v < 1e-9) return;
+      const ux = vel.x / v, uy = vel.y / v;
+      let dv = 0;
+      if (burning.prograde) dv += burning.rate * dt;
+      if (burning.retrograde) dv -= burning.rate * dt;
+      if (Math.abs(dv) > 1e-9) {
+        if (dvBudget !== null) {
+          const remaining = dvBudget - totalDv;
+          if (remaining <= 0) { triggerOutOfFuel(); return; }
+          if (Math.abs(dv) > remaining) {
+            const sign = dv > 0 ? 1 : -1;
+            dv = sign * remaining;
+          }
+        }
+        vel.x += dv * ux; vel.y += dv * uy;
+        totalDv += Math.abs(dv);
+        if (dvBudget !== null && totalDv >= dvBudget - 1e-6) {
+          totalDv = dvBudget;
+          triggerOutOfFuel();
+        }
+        // Low fuel warning beep at threshold crossings
+        if (dvBudget !== null && !outOfFuel) {
+          const before = dvBudget - (totalDv - Math.abs(dv));
+          const after = dvBudget - totalDv;
+          if (before > 0.2 && after <= 0.2 && after > 0) playLowFuelBeep();
+        }
+      }
+    }
+
+    function triggerOutOfFuel() {
+      if (outOfFuel || crashed || missionComplete || missionFailed) return;
+      outOfFuel = true;
+      missionFailed = true;
+      missionStatus.textContent = '⛽ OUT OF FUEL';
+      missionStatus.className = 'mission-status fail';
+      burning.prograde = false;
+      burning.retrograde = false;
+      btnPrograde.classList.remove('burning');
+      btnRetrograde.classList.remove('burning-retro');
+      btnPrograde.disabled = true;
+      btnRetrograde.disabled = true;
+      burnIndicator.classList.remove('active');
+      fuelPanel.classList.add('frozen');
+      stopThrusterSound();
+      playFailTone();
+    }
+
+    function checkMission() {
+      if (missionComplete || missionFailed) return;
+      const lv = levels.find(l => l.id === currentLevel);
+      if (!lv) return;
+      const el = computeOrbitalElements(pos, vel);
+      const s = { pos, vel, targetSat };
+      const result = lv.check(s, el);
+      if (result) {
+        if (result.win) {
+          missionComplete = true;
+          missionStatus.textContent = '✓ Mission Complete  ·  ' + levelElapsed.toFixed(1) + 's';
+          missionStatus.className = 'mission-status success';
+          playSuccessChime();
+        } else if (result.lose) {
+          missionFailed = true;
+          missionStatus.textContent = '✗ Mission Failed — press a level to retry';
+          missionStatus.className = 'mission-status fail';
+          playFailTone();
+        }
+      }
+    }
+
+    // ============ DRAWING ============
+    function drawStars(now) {
+      for (const s of stars) {
+        const tw = 0.5 + 0.5 * Math.sin(now * 0.001 * s.twSpeed + s.tw);
+        ctx.globalAlpha = s.a * tw;
+        ctx.fillStyle = '#eaf2ff';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPolarGrid() {
+      const cx = W/2 - camera.panX * camera.zoom;
+      const cy = H/2 - camera.panY * camera.zoom;
+      ctx.save();
+      ctx.strokeStyle = '#3a4a6a44';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 6]);
+      for (const rr of [100, 200, 300, 400]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr * camera.zoom, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const R = 500 * camera.zoom;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#5a6a88';
+      ctx.font = '10px "Segoe UI", sans-serif';
+      for (const rr of [100, 200, 300]) {
+        ctx.fillText(rr + ' km', cx + rr * camera.zoom + 3, cy - 2);
+      }
+      ctx.restore();
+    }
+
+    function drawSunFlare(now) {
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.0006 + sunPhase);
+      ctx.save();
+      const grad = ctx.createRadialGradient(-100, -100, 20, -100, -100, W);
+      grad.addColorStop(0, `rgba(255, 240, 200, ${0.06 + pulse * 0.04})`);
+      grad.addColorStop(0.4, 'rgba(255, 220, 180, 0.02)');
+      grad.addColorStop(1, 'rgba(255, 200, 120, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    function drawAtmosphereHaze(now) {
+      const cp = toCanvas({ x: 0, y: 0 });
+      const rSurf = CENTRAL_RADIUS * camera.zoom;
+      const rTop = ATMOSPHERE_TOP * camera.zoom;
+
+      const grad = ctx.createRadialGradient(cp.x, cp.y, rSurf, cp.x, cp.y, rTop);
+      grad.addColorStop(0, 'rgba(140, 200, 255, 0.14)');
+      grad.addColorStop(0.35, 'rgba(110, 180, 255, 0.08)');
+      grad.addColorStop(0.75, 'rgba(90, 150, 230, 0.03)');
+      grad.addColorStop(1, 'rgba(70, 130, 220, 0)');
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, rTop, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, rTop, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(140, 200, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawPlanet(now) {
+      const cp = toCanvas({ x: 0, y: 0 });
+      const r = CENTRAL_RADIUS * camera.zoom;
+
+      const atmGrad = ctx.createRadialGradient(cp.x, cp.y, r * 0.9, cp.x, cp.y, r * 2.2);
+      atmGrad.addColorStop(0, 'rgba(120, 190, 255, 0.35)');
+      atmGrad.addColorStop(0.4, 'rgba(80, 150, 240, 0.12)');
+      atmGrad.addColorStop(1, 'rgba(60, 120, 220, 0)');
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r * 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = atmGrad;
+      ctx.fill();
+
+      const surfGrad = ctx.createRadialGradient(cp.x - r*0.4, cp.y - r*0.4, r*0.15, cp.x, cp.y, r);
+      surfGrad.addColorStop(0, '#8fc3ff');
+      surfGrad.addColorStop(0.35, '#4a8ad4');
+      surfGrad.addColorStop(0.75, '#1c4e8a');
+      surfGrad.addColorStop(1, '#0a1c30');
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = surfGrad;
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(60, 120, 70, 0.55)';
+      const blobs = [
+        { dx: -0.35, dy: -0.2, w: 0.5, h: 0.35, rot: 0.3 },
+        { dx: 0.15, dy: 0.35, w: 0.55, h: 0.3, rot: -0.5 },
+        { dx: 0.4, dy: -0.25, w: 0.35, h: 0.45, rot: 1.1 }
+      ];
+      for (const b of blobs) {
+        ctx.save();
+        ctx.translate(cp.x + b.dx * r, cp.y + b.dy * r);
+        ctx.rotate(b.rot + now * 0.00003);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.w * r, b.h * r, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.rotate(i * 1.3 + now * 0.00005);
+        ctx.beginPath();
+        ctx.ellipse(r*0.4, 0, r*0.35, r*0.08, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r, 0, Math.PI * 2);
+      ctx.clip();
+      const shGrad = ctx.createLinearGradient(cp.x - r, cp.y, cp.x + r, cp.y);
+      shGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      shGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+      shGrad.addColorStop(0.85, 'rgba(0, 0, 0, 0.35)');
+      shGrad.addColorStop(1, 'rgba(0, 0, 0, 0.75)');
+      ctx.fillStyle = shGrad;
+      ctx.fillRect(cp.x - r, cp.y - r, r * 2, r * 2);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r - 0.5, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.strokeStyle = 'rgba(200, 230, 255, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, r + 1, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(91, 143, 212, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    function drawPredictedTrajectory() {
+      if (crashed) return;
+      const el = computeOrbitalElements(pos, vel);
+      let stepDt;
+      if (el.e < 1 && el.a > 0 && isFinite(el.a)) {
+        const T = 2 * Math.PI * Math.sqrt(el.a * el.a * el.a / GM);
+        stepDt = T / 240;
+      } else {
+        const r0 = Math.hypot(pos.x, pos.y);
+        const v0 = Math.hypot(vel.x, vel.y);
+        stepDt = (v0 > 0.1) ? (r0 / v0 / 40) : 0.5;
+      }
+
+      const maxSteps = 600;
+      const points = [];
+      let sp = { x: pos.x, y: pos.y };
+      let sv = { x: vel.x, y: vel.y };
+
+      for (let i = 0; i < maxSteps; i++) {
+        const rr0 = Math.hypot(sp.x, sp.y);
+        if (rr0 < 1e-6) break;
+        const a0x = -GM * sp.x / (rr0*rr0*rr0);
+        const a0y = -GM * sp.y / (rr0*rr0*rr0);
+        sv.x += a0x * stepDt * 0.5;
+        sv.y += a0y * stepDt * 0.5;
+        sp.x += sv.x * stepDt;
+        sp.y += sv.y * stepDt;
+        const rr1 = Math.hypot(sp.x, sp.y);
+        if (rr1 < 1e-6) break;
+        const a1x = -GM * sp.x / (rr1*rr1*rr1);
+        const a1y = -GM * sp.y / (rr1*rr1*rr1);
+        sv.x += a1x * stepDt * 0.5;
+        sv.y += a1y * stepDt * 0.5;
+        if (rr1 > 1000 || rr1 < CRASH_RADIUS) { points.push({ x: sp.x, y: sp.y }); break; }
+        points.push({ x: sp.x, y: sp.y });
+      }
+
+      ctx.save();
+      const margin = 20;
+      for (let i = 0; i < points.length; i += 2) {
+        const p = toCanvas(points[i]);
+        if (p.x < -margin || p.x > W + margin || p.y < -margin || p.y > H + margin) continue;
+        const alpha = 0.55 * (1 - i / points.length);
+        ctx.fillStyle = `rgba(180, 220, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.6 * camera.zoom, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawOrbitTrail() {
+      if (crashed) return;
+      const el = computeOrbitalElements(pos, vel);
+      if (!(el.e < 1 && el.a > 0 && el.a < 2000)) return;
+
+      const b = el.a * Math.sqrt(1 - el.e*el.e);
+      const angle = Math.atan2(el.eDir.y, el.eDir.x);
+      const center = { x: -el.a * el.e * el.eDir.x, y: -el.a * el.e * el.eDir.y };
+
+      ctx.save();
+      const cc = toCanvas(center);
+      ctx.translate(cc.x, cc.y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, el.a * camera.zoom, b * camera.zoom, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 217, 102, 0.10)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      const trailFrac = 0.35;
+      const N = 60;
+      const shipAngle = Math.atan2((pos.y - center.y), (pos.x - center.x)) - angle;
+      ctx.save();
+      const cc2 = toCanvas(center);
+      ctx.translate(cc2.x, cc2.y);
+      ctx.rotate(angle);
+      for (let i = 0; i < N; i++) {
+        const t = i / N;
+        const a = shipAngle - t * Math.PI * 2 * trailFrac;
+        const px = Math.cos(a) * el.a * camera.zoom;
+        const py = Math.sin(a) * b * camera.zoom;
+        const alpha = (1 - t) * 0.55;
+        const radius = (1.8 - t * 1.2) * camera.zoom;
+        if (radius <= 0) continue;
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 225, 130, ${alpha})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawMarkers() {
+      if (crashed) return;
+      const cp = toCanvas({ x: 0, y: 0 });
+
+      if (periapsis.r > 0 && periapsis.r < 1e5) {
+        const p = toCanvas(periapsis);
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = 'rgba(74, 255, 139, 0.18)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5 * camera.zoom, 0, Math.PI * 2);
+        ctx.fillStyle = '#4aff8b';
+        ctx.shadowColor = '#4aff8b';
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 10px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#d0ffd0';
+        ctx.fillText('Pe ' + periapsis.r.toFixed(0) + ' km', p.x + 9, p.y - 7);
+      }
+      if (apoapsis.r > 0 && apoapsis.r < 1e5 && isFinite(apoapsis.r)) {
+        const p = toCanvas(apoapsis);
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = 'rgba(255, 94, 107, 0.18)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5 * camera.zoom, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff5e6b';
+        ctx.shadowColor = '#ff5e6b';
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 10px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#ffc0c0';
+        ctx.fillText('Ap ' + apoapsis.r.toFixed(0) + ' km', p.x + 9, p.y - 7);
+      }
+    }
+
+    function drawTarget() {
+      if (!targetSat.active) return;
+      const tp = toCanvas(targetSat.pos);
+      const halo = ctx.createRadialGradient(tp.x, tp.y, 2, tp.x, tp.y, 20);
+      halo.addColorStop(0, 'rgba(255, 170, 51, 0.5)');
+      halo.addColorStop(1, 'rgba(255, 170, 51, 0)');
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, 20, 0, Math.PI * 2);
+      ctx.fillStyle = halo;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, 7 * camera.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = targetSat.color;
+      ctx.shadowColor = targetSat.color;
+      ctx.shadowBlur = 20;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#ffe0b0';
+      ctx.fillText('TGT', tp.x + 10, tp.y - 8);
+      const dx = pos.x - targetSat.pos.x, dy = pos.y - targetSat.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 100) {
+        const cp = toCanvas(pos);
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(tp.x, tp.y);
+        ctx.strokeStyle = '#ffaa3366';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#ffcc88';
+        ctx.fillText(dist.toFixed(0) + ' km', (cp.x+tp.x)/2 + 5, (cp.y+tp.y)/2 - 5);
+      }
+    }
+
+    function updateTrailAndParticles() {
+      if (!crashed && !missionComplete && !missionFailed) {
+        trail.push({ x: pos.x, y: pos.y });
+        if (trail.length > TRAIL_MAX) trail.shift();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 1;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function emitParticles(prograde) {
+      const vMag = Math.hypot(vel.x, vel.y);
+      if (vMag < 0.01) return;
+      const ang = Math.atan2(vel.y, vel.x);
+      const backAng = ang + Math.PI;
+      const nozzleOffset = 11;
+      const baseX = pos.x + Math.cos(backAng) * nozzleOffset * (prograde ? 1 : -1);
+      const baseY = pos.y + Math.sin(backAng) * nozzleOffset * (prograde ? 1 : -1);
+      const spread = prograde ? 0.35 : 0.9;
+      const speed = prograde ? 0.9 : 0.5;
+      for (let i = 0; i < 2; i++) {
+        const a = backAng + (Math.random() - 0.5) * spread;
+        particles.push({
+          x: baseX, y: baseY,
+          vx: Math.cos(a) * speed + (Math.random() - 0.5) * 0.15,
+          vy: Math.sin(a) * speed + (Math.random() - 0.5) * 0.15,
+          life: 18 + Math.random() * 12,
+          maxLife: 30,
+          size: prograde ? 2.2 : 1.6,
+          hot: prograde
+        });
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        const t = p.life / p.maxLife;
+        const cp = toCanvas({ x: p.x, y: p.y });
+        const r = p.size * t * camera.zoom;
+        if (r <= 0) continue;
+        const grad = ctx.createRadialGradient(cp.x, cp.y, 0, cp.x, cp.y, r * 2.5);
+        if (p.hot) {
+          grad.addColorStop(0, `rgba(255, 240, 180, ${t * 0.9})`);
+          grad.addColorStop(0.4, `rgba(255, 140, 40, ${t * 0.6})`);
+          grad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+        } else {
+          grad.addColorStop(0, `rgba(210, 240, 255, ${t * 0.85})`);
+          grad.addColorStop(0.5, `rgba(100, 180, 255, ${t * 0.5})`);
+          grad.addColorStop(1, 'rgba(80, 140, 255, 0)');
+        }
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, r * 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+    }
+
+    function drawRocket() {
+      const cp = toCanvas(pos);
+      const vMag = Math.hypot(vel.x, vel.y);
+      const angle = vMag > 0.01 ? Math.atan2(vel.y, vel.x) : 0;
+      const zoom = camera.zoom;
+
+      const r = Math.hypot(pos.x, pos.y);
+      const rho = densityAt(r);
+      const relDensity = rho / RHO_0;
+      reentryHeat += (relDensity - reentryHeat) * 0.15;
+      if (reentryHeat > 0.02 && !crashed) {
+        const heatR = (22 + reentryHeat * 40) * zoom;
+        const heatGrad = ctx.createRadialGradient(cp.x, cp.y, 4, cp.x, cp.y, heatR);
+        heatGrad.addColorStop(0, `rgba(255, 220, 140, ${reentryHeat * 0.55})`);
+        heatGrad.addColorStop(0.35, `rgba(255, 130, 40, ${reentryHeat * 0.35})`);
+        heatGrad.addColorStop(1, 'rgba(255, 40, 0, 0)');
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, heatR, 0, Math.PI * 2);
+        ctx.fillStyle = heatGrad;
+        ctx.fill();
+        if (reentryHeat > 0.1 && Math.random() < reentryHeat * 0.9) {
+          const backAng = angle + Math.PI + (Math.random() - 0.5) * 0.6;
+          particles.push({
+            x: pos.x + Math.cos(backAng) * 8,
+            y: pos.y + Math.sin(backAng) * 8,
+            vx: Math.cos(backAng) * 1.2 + (Math.random() - 0.5) * 0.3,
+            vy: Math.sin(backAng) * 1.2 + (Math.random() - 0.5) * 0.3,
+            life: 14 + Math.random() * 10,
+            maxLife: 24,
+            size: 1.8 + Math.random() * 1.2,
+            hot: true
+          });
+        }
+      }
+
+      for (let i = 0; i < trail.length - 1; i++) {
+        const t = trail[i];
+        const alpha = (i / trail.length) * 0.25;
+        const tp = toCanvas(t);
+        ctx.save();
+        ctx.translate(tp.x, tp.y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(10 * zoom, 0);
+        ctx.lineTo(2 * zoom, -4 * zoom);
+        ctx.lineTo(-6 * zoom, -4 * zoom);
+        ctx.lineTo(-6 * zoom, 4 * zoom);
+        ctx.lineTo(2 * zoom, 4 * zoom);
+        ctx.closePath();
+        ctx.fillStyle = '#aac8ff';
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      if (vMag > 0.01) {
+        const vScale = 18;
+        const vx = (vel.x / vMag) * Math.min(vMag * vScale, 50) * zoom;
+        const vy = (vel.y / vMag) * Math.min(vMag * vScale, 50) * zoom;
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(cp.x + vx, cp.y + vy);
+        ctx.strokeStyle = '#ffe48488';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.rotate(angle);
+      ctx.scale(zoom, zoom);
+
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+      glow.addColorStop(0, 'rgba(170, 208, 255, 0.28)');
+      glow.addColorStop(1, 'rgba(170, 208, 255, 0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      if (engineIntensity > 0.01) {
+        const flicker = 0.7 + 0.3 * Math.sin(flamePhase * 25);
+        const len = 14 + engineIntensity * 22 * flicker;
+        const wid = 5 + engineIntensity * 4;
+        const glow2 = ctx.createRadialGradient(-10, 0, 2, -10, 0, len);
+        glow2.addColorStop(0, `rgba(255, 180, 60, ${engineIntensity * 0.55})`);
+        glow2.addColorStop(1, 'rgba(255, 80, 0, 0)');
+        ctx.beginPath();
+        ctx.arc(-10, 0, len, 0, Math.PI * 2);
+        ctx.fillStyle = glow2;
+        ctx.fill();
+        const grad1 = ctx.createLinearGradient(-8, 0, -8 - len, 0);
+        grad1.addColorStop(0, `rgba(255, 230, 140, ${0.95 * engineIntensity})`);
+        grad1.addColorStop(0.35, `rgba(255, 140, 40, ${0.85 * engineIntensity})`);
+        grad1.addColorStop(1, 'rgba(255, 40, 0, 0)');
+        ctx.beginPath();
+        ctx.moveTo(-8, -wid);
+        ctx.lineTo(-8 - len, 0);
+        ctx.lineTo(-8, wid);
+        ctx.closePath();
+        ctx.fillStyle = grad1;
+        ctx.fill();
+        const grad2 = ctx.createLinearGradient(-8, 0, -8 - len*0.6, 0);
+        grad2.addColorStop(0, `rgba(255, 255, 240, ${0.95 * engineIntensity})`);
+        grad2.addColorStop(1, 'rgba(255, 200, 80, 0)');
+        ctx.beginPath();
+        ctx.moveTo(-8, -wid*0.45);
+        ctx.lineTo(-8 - len*0.55, 0);
+        ctx.lineTo(-8, wid*0.45);
+        ctx.closePath();
+        ctx.fillStyle = grad2;
+        ctx.fill();
+      }
+
+      if (thrusterIntensity > 0.01) {
+        const flicker = 0.7 + 0.3 * Math.sin(flamePhase * 30 + 1.3);
+        const len = 8 + thrusterIntensity * 12 * flicker;
+        const wid = 2.5 + thrusterIntensity * 2;
+        [-1, 1].forEach(side => {
+          const yOff = side * 3.5;
+          const grad = ctx.createLinearGradient(8, yOff, 8 + len, yOff);
+          grad.addColorStop(0, `rgba(200, 240, 255, ${0.95 * thrusterIntensity})`);
+          grad.addColorStop(0.5, `rgba(100, 180, 255, ${0.65 * thrusterIntensity})`);
+          grad.addColorStop(1, 'rgba(80, 140, 255, 0)');
+          ctx.beginPath();
+          ctx.moveTo(8, yOff - wid);
+          ctx.lineTo(8 + len, yOff);
+          ctx.lineTo(8, yOff + wid);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(8, yOff - wid*0.4);
+          ctx.lineTo(8 + len*0.6, yOff);
+          ctx.lineTo(8, yOff + wid*0.4);
+          ctx.closePath();
+          ctx.fillStyle = `rgba(230, 250, 255, ${0.85 * thrusterIntensity})`;
+          ctx.fill();
+        });
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(12, 0); ctx.lineTo(2, -5); ctx.lineTo(-7, -5); ctx.lineTo(-9, -3);
+      ctx.lineTo(-9, 3); ctx.lineTo(-7, 5); ctx.lineTo(2, 5); ctx.closePath();
+      const hullGrad = ctx.createLinearGradient(0, -5, 0, 5);
+      hullGrad.addColorStop(0, '#ffffff');
+      hullGrad.addColorStop(0.5, '#dde8f5');
+      hullGrad.addColorStop(1, '#a8b8cc');
+      ctx.fillStyle = hullGrad;
+      ctx.shadowColor = '#aad0ff';
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#3c6eb0';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.beginPath(); ctx.arc(4, 0, 1.8, 0, Math.PI*2); ctx.fillStyle = '#3a5f8a'; ctx.fill();
+      ctx.beginPath(); ctx.arc(4, -0.5, 0.7, 0, Math.PI*2); ctx.fillStyle = '#aaddff'; ctx.fill();
+
+      ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-10, -8); ctx.lineTo(-9, -3); ctx.closePath();
+      ctx.fillStyle = '#5a7ba5'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-6, 5); ctx.lineTo(-10, 8); ctx.lineTo(-9, 3); ctx.closePath();
+      ctx.fillStyle = '#5a7ba5'; ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(-9, -3); ctx.lineTo(-11, -4); ctx.lineTo(-11, 4); ctx.lineTo(-9, 3);
+      ctx.closePath();
+      ctx.fillStyle = '#4a4a55';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawCrash() {
+      const cp = toCanvas(pos);
+      const grad2 = ctx.createRadialGradient(cp.x, cp.y, 2, cp.x, cp.y, 40 * camera.zoom);
+      grad2.addColorStop(0, `rgba(255, 220, 100, ${flashAlpha})`);
+      grad2.addColorStop(0.4, `rgba(255, 120, 40, ${flashAlpha * 0.7})`);
+      grad2.addColorStop(1, 'rgba(255, 40, 0, 0)');
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, 40 * camera.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = grad2;
+      ctx.fill();
+    }
+
+    function draw(now) {
+      ctx.clearRect(0, 0, W, H);
+      const bgGrad = ctx.createRadialGradient(W*0.3, H*0.3, 50, W*0.5, H*0.5, W*0.8);
+      bgGrad.addColorStop(0, '#0a0f18');
+      bgGrad.addColorStop(1, '#02040a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      drawStars(now);
+      drawSunFlare(now);
+
+      if (gridOn) drawPolarGrid();
+
+      drawAtmosphereHaze(now);
+      drawPredictedTrajectory();
+      drawOrbitTrail();
+
+      if (targetSat.active) {
+        const cc = toCanvas({ x: 0, y: 0 });
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cc.x, cc.y, targetSat.orbitRadius * camera.zoom, 0, Math.PI * 2);
+        ctx.strokeStyle = '#7aa9ff44';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      drawPlanet(now);
+      drawMarkers();
+      drawTarget();
+      drawParticles();
+
+      if (!crashed) {
+        drawRocket();
+      } else {
+        drawCrash();
+      }
+
+      if (flashAlpha > 0.01) {
+        ctx.fillStyle = 'rgba(255, 180, 100, ' + (flashAlpha * 0.3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    function updateFuelUI() {
+      if (dvBudget === null) return;
+      const remaining = Math.max(0, dvBudget - totalDv);
+      const frac = dvBudget > 0 ? (remaining / dvBudget) : 0;
+      fuelFill.style.width = (frac * 100) + '%';
+      fuelUsed.textContent = totalDv.toFixed(2);
+      fuelFill.classList.remove('warn', 'critical');
+      if (frac < 0.2) fuelFill.classList.add('critical');
+      else if (frac < 0.5) fuelFill.classList.add('warn');
+
+      if (outOfFuel) {
+        fuelHint.textContent = '⛽ Fuel exhausted';
+        fuelHint.style.color = '#ff5e6b';
+      } else if (frac < 0.2) {
+        fuelHint.textContent = '⚠ Low fuel — ' + remaining.toFixed(2) + ' km/s remaining';
+        fuelHint.style.color = '#ff9b6b';
+      } else if (frac < 0.5) {
+        fuelHint.textContent = 'Remaining: ' + remaining.toFixed(2) + ' km/s';
+        fuelHint.style.color = '#ffd057';
+      } else {
+        fuelHint.textContent = 'Remaining: ' + remaining.toFixed(2) + ' km/s';
+        fuelHint.style.color = '#5a6a88';
+      }
+    }
+
+    function updateEnergyUI() {
+      if (crashed) return;
+      const r = Math.hypot(pos.x, pos.y);
+      const v = Math.hypot(vel.x, vel.y);
+      const PE = -GM / r;
+      const KE = 0.5 * v * v;
+      const E = PE + KE;
+
+      let peLo = PE_MIN, peHi = 0;
+      let keLo = 0, keHi = KE_MAX;
+      let totLo = TOT_MIN, totHi = 0;
+
+      if (zoomMode === 'in') {
+        const el = computeOrbitalElements(pos, vel);
+        const rp = Math.max(el.rp, CRASH_RADIUS);
+        const ra = (isFinite(el.ra) && el.ra > 0) ? Math.max(el.ra, rp) : Math.max(r, rp);
+        const PE_pe = -GM / rp;
+        const PE_ap = -GM / ra;
+        const KE_pe = E - PE_pe;
+        const KE_ap = E - PE_ap;
+        const peSpan = Math.abs(PE_pe - PE_ap) + 1;
+        const keSpan = Math.abs(KE_pe - KE_ap) + 1;
+        peLo = PE_pe - peSpan * 0.15;
+        peHi = PE_ap + peSpan * 0.15;
+        keLo = 0;
+        keHi = KE_pe + keSpan * 0.15;
+      }
+
+      let peFrac = (peHi === peLo) ? 0 : (PE - peLo) / (peHi - peLo);
+      peFrac = Math.max(0, Math.min(1, peFrac));
+      let keFrac = (keHi === keLo) ? 0 : (KE - keLo) / (keHi - keLo);
+      keFrac = Math.max(0, Math.min(1, keFrac));
+      let totFrac;
+      if (E >= 0) totFrac = 1;
+      else {
+        totFrac = (E - totLo) / (0 - totLo);
+        totFrac = Math.max(0, Math.min(1, totFrac));
+      }
+
+      barPE.style.width = (peFrac * 100) + '%';
+      barKE.style.width = (keFrac * 100) + '%';
+      barTot.style.width = (totFrac * 100) + '%';
+
+      if (E >= 0) { barTot.classList.remove('total'); barTot.classList.add('total-positive'); }
+      else { barTot.classList.add('total'); barTot.classList.remove('total-positive'); }
+
+      valPE.textContent = PE.toFixed(1);
+      valKE.textContent = KE.toFixed(1);
+      valTot.textContent = E.toFixed(1);
+
+      peAxisMin.textContent = peLo.toFixed(0);
+      peAxisMax.textContent = peHi.toFixed(0);
+      keAxisMin.textContent = keLo.toFixed(0);
+      keAxisMax.textContent = keHi.toFixed(0);
+      totAxisMin.textContent = totLo.toFixed(0);
+      totAxisMax.textContent = totHi.toFixed(0);
+
+      if (zoomMode === 'out') {
+        energyHint.innerHTML = 'PE &amp; Tot: bar length = distance toward zero · longer bar = higher orbit<br>' +
+          'KE: bar length = kinetic energy · grows right from zero';
+      } else {
+        energyHint.innerHTML = 'ZOOMED · PE &amp; KE axes auto-scaled to this orbit\'s periapsis↔apoapsis range (+15%)';
+      }
+
+      const el = computeOrbitalElements(pos, vel);
+      tRadius.textContent = r.toFixed(1) + ' km';
+      tSpeed.textContent = v.toFixed(2) + ' km/s';
+      tApo.textContent = isFinite(el.ra) ? el.ra.toFixed(1) + ' km' : '∞';
+      tPeri.textContent = el.rp.toFixed(1) + ' km';
+      tA.textContent = isFinite(el.a) && el.a > 0 ? el.a.toFixed(1) + ' km' : '∞';
+      tEcc.textContent = el.e.toFixed(3);
+      if (el.e < 1 && el.a > 0) {
+        const T = 2 * Math.PI * Math.sqrt(el.a * el.a * el.a / GM);
+        tPeriod.textContent = T.toFixed(1) + ' s';
+      } else tPeriod.textContent = '—';
+      tFPA.textContent = (el.fpa * 180 / Math.PI).toFixed(1) + '°';
+      tDv.textContent = totalDv.toFixed(2) + ' km/s';
+      tEnergy.textContent = E.toFixed(1);
+      tPeri.className = 'val' + (el.rp < 30 ? ' warn' : '');
+      tEcc.className = 'val' + (el.e > 0.9 ? ' warn' : (el.e < 0.05 ? ' good' : ''));
+
+      const atmos = atmosphereLabel(r);
+      tAtmos.textContent = atmos.text;
+      tAtmos.className = 'val ' + atmos.cls;
+
+      if (currentDrag > 1e-9) tDrag.textContent = currentDrag.toExponential(1);
+      else tDrag.textContent = '—';
+
+      if (targetSat.active) {
+        tgtItem.style.display = 'flex';
+        const dx = pos.x - targetSat.pos.x, dy = pos.y - targetSat.pos.y;
+        const dist = Math.hypot(dx, dy);
+        tTgtDist.textContent = dist.toFixed(1) + ' km';
+      } else {
+        tgtItem.style.display = 'none';
+      }
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      const deltaMs = Math.min(now - lastTime, 50);
+      lastTime = now;
+      const baseDt = 0.016;
+      const dt = baseDt * timeScale * (deltaMs / 16.67);
+
+      if (!crashed) {
+        applyContinuousBurn(dt);
+        integrateAdaptive(dt);
+      }
+
+      const targetEngine = burning.prograde ? 1 : 0;
+      const targetThruster = burning.retrograde ? 1 : 0;
+      engineIntensity += (targetEngine - engineIntensity) * 0.25;
+      thrusterIntensity += (targetThruster - thrusterIntensity) * 0.25;
+      flamePhase += deltaMs * 0.05;
+
+      if (engineIntensity > 0.2 && !crashed) emitParticles(true);
+      if (thrusterIntensity > 0.2 && !crashed) emitParticles(false);
+
+      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - deltaMs * 0.002);
+
+      if (!missionComplete && !missionFailed && !crashed) {
+        levelElapsed = (performance.now() - levelStartTime) / 1000;
+      }
+
+      updateTrailAndParticles();
+      updateMarkers();
+      checkMission();
+      draw(now);
+      updateEnergyUI();
+      updateFuelUI();
+
+      requestAnimationFrame(animate);
+    }
+
+    function startBurn(direction) {
+      if (crashed || outOfFuel) return;
+      if (direction === 'prograde') {
+        burning.prograde = true;
+        btnPrograde.classList.add('burning');
+        burnIndicator.classList.add('active');
+        burnIndicator.classList.remove('retro');
+        burnIndicator.textContent = '🔥 PROGRADE';
+      } else {
+        burning.retrograde = true;
+        btnRetrograde.classList.add('burning-retro');
+        burnIndicator.classList.add('active', 'retro');
+        burnIndicator.textContent = '💨 RETROGRADE';
+      }
+      startThrusterSound(direction === 'retrograde');
+    }
+
+    function stopBurn(direction) {
+      if (direction === 'prograde') {
+        burning.prograde = false;
+        btnPrograde.classList.remove('burning');
+      } else {
+        burning.retrograde = false;
+        btnRetrograde.classList.remove('burning-retro');
+      }
+      if (!burning.prograde && !burning.retrograde) {
+        burnIndicator.classList.remove('active');
+        stopThrusterSound();
+      }
+    }
+
+    btnPrograde.addEventListener('mousedown', (e) => { e.preventDefault(); startBurn('prograde'); });
+    btnPrograde.addEventListener('mouseup', () => stopBurn('prograde'));
+    btnPrograde.addEventListener('mouseleave', () => stopBurn('prograde'));
+    btnRetrograde.addEventListener('mousedown', (e) => { e.preventDefault(); startBurn('retrograde'); });
+    btnRetrograde.addEventListener('mouseup', () => stopBurn('retrograde'));
+    btnRetrograde.addEventListener('mouseleave', () => stopBurn('retrograde'));
+
+    btnPrograde.addEventListener('touchstart', (e) => { e.preventDefault(); startBurn('prograde'); });
+    btnPrograde.addEventListener('touchend', (e) => { e.preventDefault(); stopBurn('prograde'); });
+    btnRetrograde.addEventListener('touchstart', (e) => { e.preventDefault(); startBurn('retrograde'); });
+    btnRetrograde.addEventListener('touchend', (e) => { e.preventDefault(); stopBurn('retrograde'); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        if (!burning.prograde) startBurn('prograde');
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        if (!burning.retrograde) startBurn('retrograde');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        stopBurn('prograde');
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        stopBurn('retrograde');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key.startsWith('Arrow')) e.preventDefault();
+    }, {passive: false});
+
+    let dragging = false, dragStart = { x: 0, y: 0 }, panStart = { x: 0, y: 0 };
+    canvas.addEventListener('mousedown', (e) => {
+      dragging = true;
+      dragStart = { x: e.clientX, y: e.clientY };
+      panStart = { x: camera.panX, y: camera.panY };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = (e.clientX - dragStart.x) / camera.zoom;
+      const dy = (e.clientY - dragStart.y) / camera.zoom;
+      camera.panX = panStart.x - dx;
+      camera.panY = panStart.y - dy;
+    });
+    window.addEventListener('mouseup', () => dragging = false);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1/1.12;
+      camera.zoom = Math.max(0.15, Math.min(8, camera.zoom * factor));
+    }, { passive: false });
+
+    btnZoomIn.addEventListener('click', () => { camera.zoom = Math.min(8, camera.zoom * 1.25); });
+    btnZoomOut.addEventListener('click', () => { camera.zoom = Math.max(0.15, camera.zoom / 1.25); });
+    btnGrid.addEventListener('click', () => {
+      gridOn = !gridOn;
+      btnGrid.classList.toggle('active', gridOn);
+    });
+    btnSound.addEventListener('click', () => {
+      soundOn = !soundOn;
+      btnSound.textContent = soundOn ? '🔊' : '🔇';
+      btnSound.classList.toggle('active', soundOn);
+      if (!soundOn) stopThrusterSound();
+      // Kick off audio context on first enable (user gesture)
+      if (soundOn) {
+        const ac = ensureAudio();
+        if (ac && ac.state === 'suspended') ac.resume();
+      }
+    });
+
+    zoomBtns.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      zoomMode = btn.dataset.zoom;
+      document.querySelectorAll('#zoomBtns button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+
+    timePresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      timeScale = parseFloat(btn.dataset.speed);
+      document.querySelectorAll('.time-presets button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+
+    levelButtons.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const level = parseInt(btn.dataset.level);
+      document.querySelectorAll('.level-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      fadeToLevel(level);
+    });
+
+    loadLevel(1);
+    requestAnimationFrame(animate);
+  })();
+</script>
+</body>
+</html>
