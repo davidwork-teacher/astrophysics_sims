@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Why light follows an inverse square law</title>
+<meta name="description" content="See why light follows an inverse square law: the same power spreads over spheres of growing area. Wireframe spheres, a zoom control and graphs of intensity against distance and against 1/r².">
+<meta name="sim:topic" content="Light from stars">
+<meta name="sim:tags" content="Inverse square law, intensity, spheres, 1/r² graph">
+<meta name="sim:icon" content="🔆">
+<meta name="sim:order" content="20">
+<meta name="sim:level" content="A level">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--panel:#ffffff;--ink:#14202e;--muted:#566779;--accent:#1f5fbf;--line:#c9d3de;--soft:#e3eaf2;--glow:#d9820b;--ok:#1d7a3a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;--glow:#f5b447;--ok:#6fd08c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1620;--panel:#172231;--ink:#e6edf5;--muted:#93a3b5;--accent:#6ea8ff;--line:#2a3a4e;--soft:#1e2c3f;--glow:#f5b447;--ok:#6fd08c;color-scheme:dark}
+.back{margin:0 0 10px;font-size:.9rem}.back a{color:var(--accent)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1rem;margin:0 0 8px}
+.lede{margin:0 0 18px;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.app{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.out{display:grid;gap:16px;min-width:0}
+.ctl{margin:0 0 16px}
+.ctl .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ctl label{font-weight:700}
+.ctl output{font-variant-numeric:tabular-nums}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 2px}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.chk{display:flex;gap:8px;align-items:center;margin:8px 0}
+button{font:inherit;font-size:.9rem;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+canvas{display:block}
+.wrap{width:100%}
+#sc{touch-action:pan-y;cursor:grab}
+.cap{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.reads{grid-template-columns:1fr}}
+.read .k{font-size:.9rem;color:var(--muted)}
+.read .v{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.read .s{font-size:.9rem;color:var(--muted)}
+.steps p{margin:0 0 8px;max-width:75ch}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.row2{grid-template-columns:1fr}}
+ul.try{margin:0;padding-left:1.2em}
+ul.try li{margin:0 0 6px}
+</style>
+</head>
+<body>
+<div class="page">
+<p class="back"><a href="../index.html">← All simulations</a></p>
+<h1>Why light follows an inverse square law</h1>
+<p class="lede">A point source sends the same power through every sphere around it. Bigger spheres have more area, so each square metre receives less. Drag the picture to turn it.</p>
+
+<div class="app">
+<aside class="panel" aria-label="Controls">
+  <div class="ctl"><div class="top"><label for="n">Distance of outer sphere</label><output id="oN"></output></div>
+    <input id="n" type="range" min="1" max="5" step="1" value="2">
+    <p class="note">In multiples of d₀. Resizes the outer sphere only.</p></div>
+  <div class="ctl"><div class="top"><label for="m">Size of the light patch</label><output id="oM"></output></div>
+    <input id="m" type="range" min="1" max="3" step="1" value="1">
+    <p class="note">How many unit squares across the patch is on the first sphere.</p></div>
+  <div class="ctl"><div class="top"><label for="d0">First sphere distance, d₀</label><output id="oD"></output></div>
+    <input id="d0" type="range" min="0.5" max="5" step="0.1" value="1">
+    <p class="note">Resizes the first sphere, and the outer sphere with it.</p></div>
+  <div class="ctl"><div class="top"><label for="p">Source power, P</label><output id="oP"></output></div>
+    <input id="p" type="range" min="10" max="1000" step="10" value="100">
+    <p class="note">Light energy emitted per second.</p></div>
+  <div class="ctl"><div class="top"><label for="yaw">Turn the view</label><output id="oY"></output></div>
+    <input id="yaw" type="range" min="-180" max="180" step="1" value="0"></div>
+  <div class="ctl"><div class="top"><label for="zoom">Zoom</label><output id="oZ"></output></div>
+    <input id="zoom" type="range" min="-1" max="1.3" step="0.01" value="0.4">
+    <p class="note">Changes the size on screen only. The spheres keep their true proportions.</p></div>
+  <div class="chk"><input type="checkbox" id="all" checked><label for="all">Show every sphere in between</label></div>
+  <button id="reset">Reset view</button> <button id="fit">Fit outer sphere</button>
+</aside>
+
+<main class="out">
+  <section class="panel"><div class="wrap"><canvas id="sc" aria-label="Wireframe spheres around a point source with a patch of light spreading over more squares on larger spheres"></canvas></div>
+    <p class="cap">The orange patch on the first sphere is one beam of light. Following the same beam outward, it covers more squares on each larger sphere. The squares are all the same size, so the light on each one gets dimmer.</p></section>
+
+  <section class="panel reads" aria-live="polite">
+    <div class="read"><div class="k">Squares the beam covers</div><div class="v" id="rC"></div><div class="s" id="rC2"></div></div>
+    <div class="read"><div class="k">Area of outer sphere, 4πr²</div><div class="v" id="rA"></div><div class="s" id="rA2"></div></div>
+    <div class="read"><div class="k">Intensity at outer sphere, I</div><div class="v" id="rI"></div><div class="s" id="rI2"></div></div>
+  </section>
+
+  <section class="panel steps"><h2>The argument in three steps</h2><div id="steps"></div></section>
+
+  <div class="row2">
+    <section class="panel"><h2>Intensity against distance</h2><div class="wrap"><canvas id="g1" aria-label="Graph of intensity against distance, a falling curve"></canvas></div>
+      <p class="cap">A curve that falls quickly, then slowly.</p></section>
+    <section class="panel"><h2>Intensity against 1/r²</h2><div class="wrap"><canvas id="g2" aria-label="Graph of intensity against one over distance squared, a straight line"></canvas></div>
+      <p class="cap">A straight line through the origin, so I ∝ 1/r².</p></section>
+  </div>
+
+  <section class="panel"><h2>Try this</h2>
+    <ul class="try">
+      <li>Set the outer sphere to 2, then 3. How many squares does the beam cover each time? Compare with 2² and 3².</li>
+      <li>Enlarge the patch. Does the pattern of squares change? Does the intensity per square change?</li>
+      <li>Change the source power. Which readout doubles when P doubles, and which stays the same?</li>
+      <li>Why would the light from a lamp not follow this pattern if it were behind a lampshade that sent light in one direction only?</li>
+    </ul></section>
+</main>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sup=n=>String(n).replace(/-/g,'⁻').replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+function sci(x,sig=3){if(!isFinite(x)||x===0)return '0';let e=Math.floor(Math.log10(Math.abs(x)));if(e>=-2&&e<=4)return +x.toPrecision(sig)+'';let m=x/Math.pow(10,e);if(+m.toFixed(sig-1)>=10){m/=10;e++}return m.toFixed(sig-1)+' × 10'+sup(e)}
+const ALPHA=0.18,PITCH=0.32;
+const F=(()=>{const v=[0.42,0.2,0.88],l=Math.hypot(...v);return v.map(x=>x/l)})();
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+const RV=norm(cross([0,1,0],F)),UV=cross(F,RV);
+let V={};
+
+function setup(id,h){const cv=$(id),dpr=window.devicePixelRatio||1,w=cv.parentElement.clientWidth;cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='13px "Atkinson Hyperlegible",system-ui,sans-serif';return{g,w,h}}
+
+const H=430;
+function pxm(w){return Math.min(w,H)*0.36/5*Math.pow(10,+$('zoom').value)}
+function view(w,h){const yaw=+$('yaw').value*Math.PI/180,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(PITCH),sp=Math.sin(PITCH),sc=pxm(w);
+return p=>{const x1=p[0]*cy+p[2]*sy,z1=-p[0]*sy+p[2]*cy,y1=p[1]*cp-z1*sp,z2=p[1]*sp+z1*cp,k=1/Math.max(0.3,1-z2*sc/1500);return[w/2+x1*k*sc,h/2-y1*k*sc,z2]}}
+
+function dir(u,v,t){return norm([F[0]+u*t*RV[0]+v*t*UV[0],F[1]+u*t*RV[1]+v*t*UV[1],F[2]+u*t*RV[2]+v*t*UV[2]])}
+
+function drawScene(){const{g,w,h}=setup('sc',H);const n=V.n,m=V.m,d0=V.d0,P=view(w,h),ink=css('--ink'),mu=css('--muted'),gl=css('--glow'),ac=css('--accent');
+const t=Math.tan(m*ALPHA/2);
+const wire=(r,a)=>{g.strokeStyle=mu;g.globalAlpha=a;g.lineWidth=1;
+ for(let la=-60;la<=60;la+=30){const y=r*Math.sin(la*Math.PI/180),rr=r*Math.cos(la*Math.PI/180);g.beginPath();for(let i=0;i<=48;i++){const a2=i/48*2*Math.PI,q=P([rr*Math.cos(a2),y,rr*Math.sin(a2)]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke()}
+ for(let lo=0;lo<180;lo+=30){const a2=lo*Math.PI/180;g.beginPath();for(let i=0;i<=48;i++){const b=i/48*2*Math.PI,q=P([r*Math.cos(b)*Math.cos(a2),r*Math.sin(b),r*Math.cos(b)*Math.sin(a2)]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke()}
+ g.globalAlpha=1};
+const rgb=(()=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=gl;return c.fillStyle})();
+const hex=rgb.length===7?[1,3,5].map(i=>parseInt(rgb.slice(i,i+2),16)):[217,130,11];
+const patch=(r,fillA,grid,label)=>{const N=m*r;
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const c=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>P(dir(-1+2*a/N,-1+2*b/N,t).map(x=>x*r*d0)));
+  g.beginPath();c.forEach((q,k)=>k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
+  if(fillA>0){g.fillStyle=`rgba(${hex},${fillA})`;g.fill()}
+  if(grid){g.strokeStyle=gl;g.globalAlpha=.9;g.lineWidth=1;g.stroke();g.globalAlpha=1}}
+ if(!grid){const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>P(dir(a,b,t).map(x=>x*r*d0)));g.beginPath();c.forEach((q,k)=>k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.strokeStyle=gl;g.lineWidth=1.5;g.stroke()}
+ if(label){const q=P(dir(1,1,t).map(x=>x*r*d0));g.fillStyle=ink;g.textAlign='left';g.fillText(label,q[0]+6,q[1]-4)}};
+for(let r=n;r>=1;r--){if(r===n||r===1||$('all').checked)wire(r*d0,r===n?.6:.3)}
+const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>dir(a,b,t));
+const o=P([0,0,0]);
+g.setLineDash([5,4]);g.strokeStyle=gl;g.lineWidth=1.2;corners.forEach(c=>{const q=P(c.map(x=>x*n*d0));g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(q[0],q[1]);g.stroke()});g.setLineDash([]);
+for(let r=n;r>=1;r--){if(r===1)patch(1,.9,true,m*m+(m*m===1?' square':' squares'));
+ else if(r===n)patch(r,Math.max(.07,.9/(r*r)),true,(m*r)**2+' squares');
+ else if($('all').checked)patch(r,0,false,(m*r)**2+' squares')}
+g.fillStyle=gl;g.beginPath();g.arc(o[0],o[1],6,0,7);g.fill();g.strokeStyle=ink;g.lineWidth=1;g.stroke();
+g.fillStyle=ink;g.textAlign='left';g.fillText('Source',o[0]+10,o[1]+16);
+(n===1?[1]:[1,n]).forEach(k=>{const q=P([0,k*d0,0]);g.fillStyle=ink;g.textAlign='center';g.fillText('r = '+sci(k*d0)+' m',q[0],q[1]-6)});
+if(n*d0*pxm(w)>Math.min(w,h)*0.5){g.fillStyle=mu;g.textAlign='left';g.fillText('Zoom out to see the whole outer sphere',12,h-12)}}
+
+function drawG(id,type){const{g,w,h}=setup(id,230);const ink=css('--ink'),mu=css('--muted'),ac=css('--accent'),ln=css('--line'),gl=css('--glow');
+const mg={l:46,r:14,t:12,b:40},pw=w-mg.l-mg.r,ph=h-mg.t-mg.b,xm=type===1?5.5:1.05,ym=1.08;
+const X=x=>mg.l+x/xm*pw,Y=y=>mg.t+ph-y/ym*ph;
+g.strokeStyle=ln;g.lineWidth=1;g.fillStyle=mu;g.textAlign='center';
+const xt=type===1?[0,1,2,3,4,5]:[0,.25,.5,.75,1];
+xt.forEach(x=>{g.beginPath();g.moveTo(X(x),mg.t);g.lineTo(X(x),mg.t+ph);g.stroke();g.fillText(x,X(x),mg.t+ph+16)});
+g.textAlign='right';[0,.25,.5,.75,1].forEach(y=>{g.beginPath();g.moveTo(mg.l,Y(y));g.lineTo(mg.l+pw,Y(y));g.stroke();g.fillText(y,mg.l-5,Y(y)+4)});
+g.textAlign='center';g.fillText(type===1?'Distance r (× d₀)':'1/r² (× 1/d₀²)',mg.l+pw/2,h-6);
+g.save();g.translate(11,mg.t+ph/2);g.rotate(-Math.PI/2);g.fillText('Intensity (× I₀)',0,0);g.restore();
+g.strokeStyle=ac;g.lineWidth=2.5;g.beginPath();
+if(type===1){for(let i=0;i<=120;i++){const x=0.93+(xm-0.93)*i/120,y=Math.min(1/(x*x),ym);const px=X(x),py=Y(y);i?g.lineTo(px,py):g.moveTo(px,py)}}
+else{g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1))}
+g.stroke();
+for(let k=1;k<=5;k++){const x=type===1?k:1/(k*k),y=1/(k*k),cur=k===V.n;g.fillStyle=cur?gl:ac;g.globalAlpha=cur?1:.55;g.beginPath();g.arc(X(x),Y(y),cur?7:4,0,7);g.fill();g.globalAlpha=1;if(cur){g.strokeStyle=ink;g.lineWidth=1.5;g.stroke()}}
+}
+
+function update(){
+V.n=+$('n').value;V.m=+$('m').value;V.d0=+$('d0').value;V.P=+$('p').value;
+const n=V.n,m=V.m,r=n*V.d0,A=4*Math.PI*r*r,A0=4*Math.PI*V.d0*V.d0,I=V.P/A,I0=V.P/A0;
+$('oN').textContent=n+' × d₀ = '+sci(n*V.d0)+' m';$('oZ').textContent='× '+Math.pow(10,+$('zoom').value).toFixed(1);$('oM').textContent=m+' × '+m+' squares';$('oD').textContent=V.d0.toFixed(1)+' m';$('oP').textContent=V.P+' W';$('oY').textContent=$('yaw').value+'°';
+$('rC').textContent=(m*n)**2;$('rC2').textContent=n===1?'Same sphere: '+m*m+' square'+(m*m>1?'s':''):'on the outer sphere, against '+m*m+' on the first. Factor of '+n+'² = '+n*n;
+$('rA').textContent=sci(A)+' m²';$('rA2').textContent='r = '+sci(r)+' m. First sphere: '+sci(A0)+' m²';
+$('rI').textContent=sci(I)+' W m⁻²';$('rI2').textContent=n===1?'First sphere: same value':'First sphere: '+sci(I0)+' W m⁻². Now 1/'+n*n+' of it';
+$('steps').innerHTML=
+`<p><b>1. The power is the same.</b> All ${V.P} W leaves the source and must pass through every sphere around it, however big.</p>`+
+`<p><b>2. Bigger spheres have more area.</b> A sphere’s area is 4πr², so doubling r gives 4 times the area. At ${n} × d₀ the beam covers ${(m*n)**2} squares instead of ${m*m}.</p>`+
+`<p><b>3. So each square gets less.</b> I = P / 4πr² = ${V.P} W ÷ ${sci(A)} m² = ${sci(I)} W m⁻². Intensity is proportional to 1/r².</p>`;
+drawScene();drawG('g1',1);drawG('g2',2)}
+
+['n','m','d0','p','yaw','all','zoom'].forEach(i=>$(i).addEventListener('input',update));
+$('fit').onclick=()=>{const w=$('sc').parentElement.clientWidth,b=Math.min(w,H)*0.36/5,want=Math.min(w,H)*0.4/(V.n*V.d0);$('zoom').value=Math.max(-1,Math.min(1.3,Math.log10(want/b))).toFixed(2);update()};
+$('reset').onclick=()=>{$('yaw').value=0;$('fit').onclick()};
+let drag=null;const cv=$('sc');
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(drag===null)return;let y=+$('yaw').value+(e.clientX-drag)*0.5;y=((y+540)%360)-180;$('yaw').value=Math.round(y);drag=e.clientX;update()});
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{drag=null;cv.style.cursor='grab'}));
+window.addEventListener('resize',update);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update);
+update();$('fit').onclick();
+</script>
+</body>
+</html>
