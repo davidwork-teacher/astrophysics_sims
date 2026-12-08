@@ -60,7 +60,7 @@ window.SIMS = [
     "slug": "parallax-and-parsecs",
     "title": "Parallax and the parsec",
     "description": "See how Earth’s orbit makes a nearby star shift against distant stars, how the parsec is defined, and how telescope precision limits the distances we can measure.",
-    "topic": "Distances",
+    "topic": "Unit 5 Astrophysics",
     "tags": [
       "Parallax",
       "parsec",
