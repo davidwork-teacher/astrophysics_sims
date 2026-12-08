@@ -97,7 +97,7 @@ window.SIMS = [
     "slug": "binary-stars",
     "title": "Binary stars and radial velocity",
     "description": "Follow two stars orbiting a centre of mass, see their Doppler-shifted spectral lines and radial velocity curves, and find masses. Includes a mystery binary to measure.",
-    "topic": "Stellar motion",
+    "topic": "Unit 5 Astrophysics",
     "tags": [
       "Binary stars",
       "Doppler shift",
