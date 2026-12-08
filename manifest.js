@@ -133,10 +133,10 @@ window.SIMS = [
     "slug": "orbital_motion_game",
     "title": "Orbital Simulator · Missions",
     "description": "Change orbits of a rocket and complete gradually harder missions.",
-    "topic": "Gravitational Fields",
+    "topic": "Unit 5 Gravitational Fields",
     "tags": [
       "Orbits",
-      "Gravitational Fioelds",
+      "Gravitational Fields",
       "Kepler"
     ],
     "icon": "💫",
