@@ -145,5 +145,24 @@ window.SIMS = [
     "added": "",
     "href": "sims/orbital_motion_game.html",
     "thumb": null
+  },
+  {
+    "slug": "rotational_and_linear_motion_simulation",
+    "title": "Rocket Beam Simulator",
+    "description": "Alter a pair of forces on a beam to produce linear and rotational motion.",
+    "topic": "Unit 3 Forces",
+    "tags": [
+      "couples",
+      "torque",
+      "moments",
+      "acceleration",
+      "forces"
+    ],
+    "icon": "🔧",
+    "order": 110,
+    "level": "A level",
+    "added": "",
+    "href": "sims/rotational_and_linear_motion_simulation.html",
+    "thumb": null
   }
 ];
