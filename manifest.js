@@ -164,5 +164,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/rotational_and_linear_motion_simulation.html",
     "thumb": null
+  },
+  {
+    "slug": "stellar_evolution_clicker_v15",
+    "title": "⭐ Stellar Evolution Clicker",
+    "description": "Build a star from hydrogen and click through its evolution.",
+    "topic": "Unit 5 Astrophysics",
+    "tags": [
+      "stars",
+      "fusion",
+      "evolution"
+    ],
+    "icon": "⭐",
+    "order": 120,
+    "level": "A level",
+    "added": "",
+    "href": "sims/stellar_evolution_clicker_v15.html",
+    "thumb": null
   }
 ];
