@@ -198,5 +198,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/nuclear%20materials%20simulation%20game.html",
     "thumb": null
+  },
+  {
+    "slug": "orbital_motion_campaign",
+    "title": "Orbital Simulator · Campaign",
+    "description": "A linked campaign of missions - can you survive an alien contact?",
+    "topic": "Gravitational Fields",
+    "tags": [
+      "Orbits",
+      "Gravitational Fioelds",
+      "Kepler"
+    ],
+    "icon": "💫",
+    "order": 130,
+    "level": "A level",
+    "added": "",
+    "href": "sims/orbital_motion_campaign.html",
+    "thumb": null
   }
 ];
