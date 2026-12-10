@@ -219,7 +219,7 @@ window.SIMS = [
   {
     "slug": "orbital game - story mode",
     "title": "Orbital Campaign v3 · First Contact",
-    "description": "Play a series of missions with Aliens!",
+    "description": "Play a series of missions with Aliens - this one is the best story!",
     "topic": "Unit 5 Gravitational fields",
     "tags": [
       "orbits",
@@ -227,7 +227,7 @@ window.SIMS = [
       "rocket Science"
     ],
     "icon": "🔭",
-    "order": 150,
+    "order": 153,
     "level": "A level",
     "added": "",
     "href": "sims/orbital%20game%20-%20story%20mode.html",
