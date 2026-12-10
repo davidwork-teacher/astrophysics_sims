@@ -198,5 +198,22 @@ window.SIMS = [
     "added": "",
     "href": "sims/nuclear%20materials%20simulation%20game.html",
     "thumb": null
+  },
+  {
+    "slug": "orbital_game_story_mode",
+    "title": "Orbital Campaign v3 · First Contact",
+    "description": "Play a series of missions with Aliens!",
+    "topic": "Unit 5 Gravitational fields",
+    "tags": [
+      "orbits",
+      "Kepler",
+      "rocket Science"
+    ],
+    "icon": "🔭",
+    "order": 150,
+    "level": "A level",
+    "added": "",
+    "href": "sims/orbital_game_story_mode.html",
+    "thumb": null
   }
 ];
