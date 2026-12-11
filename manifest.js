@@ -215,5 +215,23 @@ window.SIMS = [
     "added": "",
     "href": "sims/orbital_game_story_mode.html",
     "thumb": null
+  },
+  {
+    "slug": "comets_christmas_orbital_rescue",
+    "title": "Comet's Christmas · Orbital Rescue",
+    "description": "A magical flying unicorn saves Christmas!",
+    "topic": "Unit 5 Gravitational fields",
+    "tags": [
+      "orbits",
+      "Kepler",
+      "rocket Science",
+      "Christmas"
+    ],
+    "icon": "🦄",
+    "order": 160,
+    "level": "A level",
+    "added": "",
+    "href": "sims/comets_christmas_orbital_rescue.html",
+    "thumb": null
   }
 ];
