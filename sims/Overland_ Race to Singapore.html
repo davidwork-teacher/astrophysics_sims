@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Overland: Race to Singapore</title>
+<meta name="claude:search" content="A travel strategy game in which you race two rival pairs from London to Singapore without flying. You choose buses, trains or hitchhiking, work for cash, rest and manage a tight budget, watching your route on a simple map.">
+<style>
+:root{--bg:#f6f1e6;--card:#fffdf7;--ink:#23201a;--mute:#736b5c;--line:#d8cfbb;--acc:#c2451e;--sea:#e4ddcb;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16181d;--card:#20232b;--ink:#eee9dc;--mute:#a59e8f;--line:#3a3e48;--acc:#ff7a4d;--sea:#1b1e25;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#16181d;--card:#20232b;--ink:#eee9dc;--mute:#a59e8f;--line:#3a3e48;--acc:#ff7a4d;--sea:#1b1e25;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1{margin:0 0 8px;font-size:1.5rem}h2{margin:14px 0 8px;font-size:1.15rem}
+svg{width:100%;background:var(--sea);border-radius:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.stats div,#log,#rivals{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font-size:1.3rem}
+small,#rivals,#log{color:var(--mute);font-size:.85rem}
+button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+button:hover:enabled{border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+#msg{border-left:4px solid var(--acc);padding:4px 10px;min-height:2em}
+</style></head><body><main>
+<h1>Overland: Race to Singapore</h1>
+<small>No flights. £1,200. Two rival pairs. Routes, fares and times are made up for the game.</small>
+<svg id="map" viewBox="0 0 600 290" role="img" aria-label="Route map"></svg>
+<div class="stats"><div>Money<b id="money"></b></div><div>Day<b id="day"></b></div><div>Energy<b id="energy"></b></div></div>
+<div id="rivals"></div>
+<p id="msg"></p>
+<h2 id="where"></h2>
+<div id="actions"></div>
+<h2>Travel diary</h2><div id="log"></div>
+</main>
+<script>
+const C={London:[0,51.5],Paris:[2,49],Milan:[9,45.5],Belgrade:[20,45],Sofia:[23,42.7],Istanbul:[29,41],Berlin:[13,52],Vienna:[16,48],Tbilisi:[45,42],Baku:[50,40],Aktau:[51,44],Tashkent:[69,41],Almaty:[77,43],"Ürümqi":[87,44],"Xi’an":[109,34],Kunming:[102,25],Hanoi:[106,21],Bangkok:[100,14],Singapore:[104,1]};
+// from, to, bus fare, bus days
+const E=[["London","Paris",40,.5],["London","Berlin",75,1],["Paris","Milan",70,1],["Paris","Vienna",85,1],["Berlin","Vienna",45,.5],["Milan","Belgrade",60,1],["Vienna","Belgrade",40,.5],["Belgrade","Sofia",30,.5],["Sofia","Istanbul",30,.5],["Istanbul","Tbilisi",70,1.5],["Tbilisi","Baku",20,.5],["Baku","Aktau",90,2],["Aktau","Tashkent",80,2],["Tashkent","Almaty",20,.5],["Almaty","Ürümqi",50,1],["Ürümqi","Xi’an",90,2],["Xi’an","Kunming",80,1.5],["Kunming","Hanoi",50,1],["Hanoi","Bangkok",80,2],["Bangkok","Singapore",60,1.5],
+// forks: a fifth entry names a special route
+["Istanbul","Tbilisi",30,2.5,"⛰️ Mountain road: cheap and slow"],["Baku","Aktau",170,1,"⛴️ Fast cargo ferry: pricey and quick"],["Tashkent","Ürümqi",120,2,"🏜️ Desert highway: skips Almaty and its job"],["Xi’an","Hanoi",160,2,"🛏️ Express sleeper: skips Kunming and its job"],["Hanoi","Bangkok",40,3.5,"🌴 Jungle road: cheap and very slow"]];
+const CHECK=["Istanbul","Tbilisi","Tashkent","Hanoi","Singapore"];
+const JOBS=["picking fruit","washing dishes in a hostel","teaching English","painting a guesthouse","helping at a market stall","herding goats"];
+const EVENTS=[["A breakdown leaves you at the roadside.",{d:.5}],["A family insists on feeding you and giving you a bed.",{e:20}],["The border queue crawls.",{d:.5,e:-5}],["A driver refuses any payment and buys you lunch.",{e:10}],["A dodgy ‘fixer’ overcharges you.",{m:-30}],["You find a shortcut with a friendly trucker.",{d:-.25}]];
+const $=id=>document.getElementById(id), R=a=>a[Math.random()*a.length|0];
+let s;
+function start(){
+ s={seen:[-1,-1],choice:null,boost:false,city:"London",money:1200,day:0,energy:100,path:["London"],worked:{},log:[],times:{},msg:"Your first checkpoint is Istanbul. Buses are steady, trains are quick but dear, hitching is free but tiring.",over:false,told:[[],[]],E:setup(),
+ rivals:["Priya & Tom","Gran & Jake"].map((n,i)=>{let t=0;return{n,at:[3.5,5,9.5,15.5,19].map((b,j,a)=>t+=(b-(a[j-1]||0))*(1+Math.random()*(i?.55:.45))+(j?.4:0))}})};
+ draw();
+}
+// fares vary each game; only routes with another way round can close
+function setup(){
+ const can=E.filter(e=>e[4]||(e[0]=="Paris"&&e[1]=="Vienna"));
+ const shut=[R(can),R(can)];
+ return E.filter(e=>!shut.includes(e)).map(e=>{const c=[...e];c[2]=Math.round(e[2]*(.8+Math.random()*.5)/5)*5;return c});
+}
+const TALES=[[
+ "Priya has started haggling in mime. Tom pretends not to know her.",
+ "Tom left their map on a bus. Priya has not spoken to him since lunch.",
+ "Priya & Tom spent a night washing dishes and somehow left with a free cake.",
+ "Tom swore he could read the timetable. They went the wrong way for an hour.",
+ "Priya made friends with a bus driver, who now shows everyone photos of her.",
+ "Tom tried the local delicacy to be polite. Then tried it again, less politely."],[
+ "Gran has been adopted by a family of six. Jake is allowed to stay too.",
+ "Jake wanted to hitchhike. Gran had already charmed a lorry driver.",
+ "Gran beat three locals at cards and paid for the hostel.",
+ "Jake overslept. Gran left without him, then felt bad and went back.",
+ "Gran is knitting on the night bus. The scarf is now alarmingly long.",
+ "Jake carried both rucksacks uphill and would like it noted."]];
+function story(){
+ const open=[0,1].filter(j=>s.rivals[j].at[4]>s.day&&s.told[j].length<TALES[j].length);
+ if(!open.length)return "";
+ const j=R(open),t=R(TALES[j].filter(x=>!s.told[j].includes(x)));
+ s.told[j].push(t);return t;
+}
+function news(){
+ const fares=x=>s.E.forEach(e=>e[2]=Math.round(e[2]*x/5)*5);
+ const shift=days=>{const j=Math.random()*2|0,r=s.rivals[j];r.at=r.at.map(t=>t>s.day?t+days:t);return r.n};
+ return R([
+  ()=>{fares(1.15);return "Fuel prices jump: all fares are up."},
+  ()=>{fares(.85);return "Off-season sale: all fares are down."},
+  ()=>{s.money-=50;return "A pickpocket takes £50."},
+  ()=>{s.money+=60;return "You find £60 sewn into your bag by a worried relative."},
+  ()=>{s.day+=1;s.energy-=15;return "Dodgy street food. You lose a day being ill."},
+  ()=>{s.energy-=15;return "A heatwave saps your energy."},
+  ()=>"Rumour has it "+shift(1.5)+" are badly delayed.",
+  ()=>"Rumour has it "+shift(-1)+" caught a lucky lift."
+ ])();
+}
+function note(t){s.msg=t;s.log.unshift("Day "+fmt(s.day)+": "+t)}
+const fmt=d=>Math.round(d*10)/10;
+const clamp=()=>{s.energy=Math.max(0,Math.min(100,s.energy));s.money=Math.max(0,s.money)};
+function travel(to,fare,days,mode){
+ const tired=s.energy<20;
+ let d=days*(mode=="train"?.65:mode=="hitch"?1.3+Math.random()*.8:1)+(tired?1:0), text="";
+ if(s.boost){d*=.5;s.boost=false;text=" Your shortcut tip halved the journey."}
+ s.money-=fare;
+ s.energy-=days*(mode=="train"?7:mode=="hitch"?22:13);
+ if(Math.random()<(mode=="train"?.15:.35)){const [t,f]=R(EVENTS);text+=" "+t;d+=f.d||0;s.energy+=f.e||0;s.money+=f.m||0}
+ d=Math.max(.25,d);s.day+=d;clamp();
+ if(Math.random()<.3){text+=" NEWS: "+news();clamp()}
+ if(Math.random()<.45){const t=story();if(t)text+=" 📮 "+t}
+ s.city=to;s.path.push(to);
+ note((mode=="hitch"?"Hitched":mode=="lift"?"Got a lift":"Took the "+mode)+" to "+to+" in "+fmt(d)+" days."+(tired?" Exhaustion cost you a day.":"")+text);
+ if(CHECK.includes(to)&&!s.times[to]){
+  s.times[to]=s.day;
+  const pos=1+s.rivals.filter(r=>r.at[CHECK.indexOf(to)]<s.day).length;
+  const i=CHECK.indexOf(to);
+  const gaps=s.rivals.map((r,j)=>{const g=r.at[i]-s.day;s.seen[j]=g<0?i:i-1;return r.n+(g<0?" got here "+fmt(-g)+" days before you.":" are about "+fmt(g)+" days behind you.")}).join(" ");
+  s.msg="Checkpoint "+to+"! You arrived "+["1st","2nd","3rd"][pos-1]+". "+gaps+text;
+  if(to=="Singapore"){s.over=true;s.msg=(pos==1?"You win the race! ":"You finished "+["","2nd","3rd"][pos-1]+". ")+"Total: "+fmt(s.day)+" days with £"+Math.round(s.money)+" left."}
+  else{s.day+=.5;s.energy=Math.min(100,s.energy+30);s.msg+=" A half-day checkpoint stop restores some energy."}
+ }else if(Math.random()<.55)s.choice=dilemma();
+ draw();
+}
+function dilemma(){
+ const done=(t,f)=>()=>{s.choice=null;if(f)f();clamp();note(t());draw()};
+ const next=R(s.E.filter(e=>e[0]==s.city&&!e[4]));
+ const skip=["Politely decline",done(()=>"You stuck to your plan.")];
+ return R([
+  {q:"A stranger offers you a free lift to "+next[1]+", leaving now. His van looks very tired.",o:[["Jump in (quick, but it might break down)",()=>{s.choice=null;if(Math.random()<.65)travel(next[1],0,next[3]*.6,"lift");else{s.day+=1.5;s.energy-=20;clamp();note("The van died. You lost 1.5 days and walked back.");draw()}}],skip]},
+  {q:"A local swears she knows a shortcut and will explain it for £30.",o:[["Pay £30",()=>{let ok;done(()=>ok?"The tip sounds solid: your next journey will be much faster.":"It was nonsense. £30 gone.",()=>{s.money-=30;ok=Math.random()<.7;s.boost=ok})()}],skip]},
+  {q:"There’s a festival tonight and you’re invited.",o:[["Join in (lose 1 day, gain 40 energy)",done(()=>"What a night. You feel alive again.",()=>{s.day+=1;s.energy+=40})],skip]},
+  {q:"A farmer needs help for a day. He offers £50 and a bed.",o:[["Stay (1 day, £50, +15 energy)",done(()=>"Honest work and a warm bed.",()=>{s.day+=1;s.money+=50;s.energy+=15})],skip]},
+  {q:"Travellers invite you to a card game. The stake is £50.",o:[["Play",()=>{let win;done(()=>win?"You won £60!":"You lost £50.",()=>{win=Math.random()<.45;s.money+=win?60:-50})()}],skip]}
+ ].filter((x,i)=>!((i==1&&s.money<30)||(i==4&&s.money<50))));
+}
+function work(){
+ const pay=70+(Math.random()*9|0)*10;
+ s.worked[s.city]=1;s.money+=pay;s.day+=1.5;s.energy-=12;clamp();
+ note("Spent 1.5 days "+R(JOBS)+" and earned £"+pay+".");draw();
+}
+function rest(cost){
+ s.money-=cost;s.day+=1;s.energy+=cost?50:20;clamp();
+ note(cost?"A night in a hostel. Much better.":"Slept rough. Not your best night.");draw();
+}
+function button(label,fn,off){
+ const b=document.createElement("button");b.innerHTML=label;b.onclick=fn;b.disabled=!!off;$("actions").append(b);
+}
+function draw(){
+ $("money").textContent="£"+Math.round(s.money);$("day").textContent=fmt(s.day);$("energy").textContent=Math.round(s.energy)+"%";
+ $("msg").textContent=s.msg+(s.choice?" "+s.choice.q:"");
+ $("where").textContent=s.over?"Race over":"You are in "+s.city;
+ $("rivals").innerHTML=s.rivals.map((r,j)=>(j?"🟩 ":"🟦 ")+r.n+": "+(s.seen[j]<0?"whereabouts unknown":"last known at "+CHECK[s.seen[j]])).join("<br>");
+ $("log").innerHTML=s.log.join("<br>")||"Nothing yet.";
+ const P=c=>[(C[c][0]+5)*5+12,(55-C[c][1])*5+10];
+ let m=s.E.map(([a,b])=>`<path d="M${P(a)}L${P(b)}" stroke="var(--line)" stroke-width="2"/>`).join("");
+ m+=`<polyline points="${s.path.map(P).join(" ")}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+ for(const c in C){const [x,y]=P(c),k=CHECK.includes(c),here=c==s.city;
+  m+=`<circle cx="${x}" cy="${y}" r="${here?7:k?4.5:2.5}" fill="${here?"var(--acc)":"var(--ink)"}"/>`;
+  if(here||k)m+=`<text x="${Math.min(x,570)}" y="${y-9}" text-anchor="middle" font-size="12" fill="var(--ink)">${c}</text>`}
+ s.seen.forEach((k,j)=>{const [x,y]=P(k<0?"London":CHECK[k]);m+=`<rect x="${x+(j?3:-13)}" y="${y+5}" width="10" height="10" fill="${j?"#2f9e58":"#2f6fd6"}"/>`});
+ $("map").innerHTML=m;
+ $("actions").innerHTML="";
+ if(s.over){button("Race again",start);return}
+ if(s.choice){for(const [l,f] of s.choice.o)button(l,f);return}
+ for(const [a,b,f,d,route] of s.E){
+  if(a!=s.city)continue;
+  if(route){button(`${route} to ${b} <small>£${f} · about ${d} days</small>`,()=>travel(b,f,d,"bus"),s.money<f);continue}
+  const tf=Math.round(f*1.7);
+  button(`🚌 Bus to ${b} <small>£${f} · about ${d} days</small>`,()=>travel(b,f,d,"bus"),s.money<f);
+  button(`🚆 Train to ${b} <small>£${tf} · about ${fmt(d*.65)} days</small>`,()=>travel(b,tf,d,"train"),s.money<tf);
+  button(`👍 Hitch to ${b} <small>free · unpredictable, tiring</small>`,()=>travel(b,0,d,"hitch"));
+ }
+ button("💼 Work here <small>1.5 days, earn £70–150, once per city</small>",work,s.worked[s.city]);
+ button("🛏️ Hostel <small>£25 · 1 day · +50 energy</small>",()=>rest(25),s.money<25);
+ button("🌙 Sleep rough <small>free · 1 day · +20 energy</small>",()=>rest(0));
+}
+start();
+</script></body></html>
