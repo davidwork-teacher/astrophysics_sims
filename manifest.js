@@ -233,5 +233,18 @@ window.SIMS = [
     "added": "",
     "href": "sims/comets_christmas_orbital_rescue.html",
     "thumb": null
+  },
+  {
+    "slug": "Overland_ Race to Singapore",
+    "title": "Overland: Race to Singapore",
+    "description": "",
+    "topic": "Other",
+    "tags": [],
+    "icon": "🔭",
+    "order": 1000,
+    "level": "",
+    "added": "",
+    "href": "sims/Overland_%20Race%20to%20Singapore.html",
+    "thumb": null
   }
 ];
