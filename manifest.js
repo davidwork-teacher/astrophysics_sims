@@ -217,6 +217,22 @@ window.SIMS = [
     "thumb": null
   },
   {
+    "slug": "Overland_ Race to Singapore",
+    "title": "Overland: Race to Singapore",
+    "description": "Play a race across the world style game.",
+    "topic": "Fun!",
+    "tags": [
+      "Budgeting",
+      "Routes"
+    ],
+    "icon": "🧳",
+    "order": 153,
+    "level": "Fun!",
+    "added": "",
+    "href": "sims/Overland_%20Race%20to%20Singapore.html",
+    "thumb": null
+  },
+  {
     "slug": "comets_christmas_orbital_rescue",
     "title": "Comet's Christmas · Orbital Rescue",
     "description": "A magical flying unicorn saves Christmas!",
@@ -232,19 +248,6 @@ window.SIMS = [
     "level": "A level",
     "added": "",
     "href": "sims/comets_christmas_orbital_rescue.html",
-    "thumb": null
-  },
-  {
-    "slug": "Overland_ Race to Singapore",
-    "title": "Overland: Race to Singapore",
-    "description": "",
-    "topic": "Other",
-    "tags": [],
-    "icon": "🔭",
-    "order": 1000,
-    "level": "",
-    "added": "",
-    "href": "sims/Overland_%20Race%20to%20Singapore.html",
     "thumb": null
   }
 ];
